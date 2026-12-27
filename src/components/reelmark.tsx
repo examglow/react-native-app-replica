@@ -23,10 +23,10 @@ export function Logo() {
   );
 }
 
-/** A screen at phone width; `nav` leaves room for the bottom bar. */
+/** A screen at phone width; `nav` leaves room for the floating bottom bar. */
 export function Screen({ children, nav = false }: { children: ReactNode; nav?: boolean }) {
   return (
-    <div className={cn("relative mx-auto min-h-dvh w-full max-w-[430px] bg-background", nav && "pb-24")}>
+    <div className={cn("relative mx-auto min-h-dvh w-full max-w-[430px] bg-black", nav && "pb-28")}>
       {children}
       {nav ? <BottomNav /> : null}
     </div>
@@ -46,28 +46,31 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed bottom-0 left-1/2 z-40 grid w-full max-w-[430px] -translate-x-1/2 grid-cols-5 border-t border-border bg-background/95 px-2 pt-2.5 pb-5 backdrop-blur-md"
+      className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2"
     >
-      {navItems.map(({ to, label, icon: Icon, fill }) => (
-        <Link
-          key={to}
-          to={to}
-          activeOptions={{ exact: true, includeSearch: false }}
-          activeProps={{ className: "text-foreground" }}
-          inactiveProps={{ className: "text-muted-foreground" }}
-          className="relative flex flex-col items-center gap-1 text-[12px] font-medium transition-colors hover:text-foreground"
-        >
-          <span className="relative">
-            <Icon className="size-6" {...(fill ? { fill: "currentColor" } : {})} />
-            {to === "/notifications" && unread > 0 ? (
-              <span className="absolute -top-1.5 -right-2 rounded-full bg-primary px-1 text-[9px] leading-4 font-semibold text-primary-foreground">
-                {unread}
-              </span>
-            ) : null}
-          </span>
-          {label}
-        </Link>
-      ))}
+      <div className="flex items-center gap-1 rounded-full border border-white/10 bg-zinc-900/90 px-3 py-2 shadow-2xl backdrop-blur-xl">
+        {navItems.map(({ to, label, icon: Icon, fill }) => (
+          <Link
+            key={to}
+            to={to}
+            activeOptions={{ exact: true, includeSearch: false }}
+            activeProps={{ className: "text-white bg-white/15 rounded-full" }}
+            inactiveProps={{ className: "text-zinc-400 hover:text-white" }}
+            className="relative flex flex-col items-center gap-0.5 rounded-full px-3.5 py-2 text-[10px] font-medium transition-all"
+            aria-label={label}
+          >
+            <span className="relative">
+              <Icon className="size-5" {...(fill ? { fill: "currentColor" } : {})} />
+              {to === "/notifications" && unread > 0 ? (
+                <span className="absolute -top-1.5 -right-2 rounded-full bg-primary px-1 text-[9px] leading-4 font-semibold text-primary-foreground">
+                  {unread}
+                </span>
+              ) : null}
+            </span>
+            <span className="hidden sm:block">{label}</span>
+          </Link>
+        ))}
+      </div>
     </nav>
   );
 }
