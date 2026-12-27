@@ -1,15 +1,9 @@
-import { Camera, EllipsisVertical } from "lucide-react";
+import { Camera, EllipsisVertical, Eye, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 
 import { BackButton, Screen, Verified } from "@/components/reelmark";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { AI_VIDEOS, coverImage, videoById, type Person } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -28,10 +22,19 @@ function VideoGrid({ ids, fallback }: { ids: string[]; fallback: string[] }) {
     return <p className="py-16 text-center text-[14px] text-zinc-500">Nothing here yet.</p>;
   }
   return (
-    <div className="grid grid-cols-3 gap-1">
+    <div className="grid grid-cols-3 gap-0.5">
       {list.map((video) => (
-        <div key={video.id} className="relative overflow-hidden">
-          <img src={video.thumb} alt={video.title} loading="lazy" className="aspect-video w-full object-cover" />
+        <div key={video.id} className="relative overflow-hidden rounded-sm">
+          {/* TikTok-style tall card: 9:16 aspect */}
+          <div className="relative" style={{ aspectRatio: "9/16" }}>
+            <img src={video.thumb} alt={video.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+            {/* Views at bottom-left */}
+            <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1">
+              <Eye className="size-3 text-white drop-shadow" />
+              <span className="text-[10px] font-medium text-white drop-shadow">{video.views}</span>
+            </div>
+          </div>
         </div>
       ))}
     </div>
@@ -44,6 +47,7 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
   const [tabPick, setTabPick] = useState<"videos" | "liked" | null>(null);
   const tab = tabPick ?? (rawTab === "liked" ? "liked" : "videos");
   const [editing, setEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [name, setName] = useState(store.profileName ?? person.name);
   const [username, setUsername] = useState(store.profileHandle ?? person.handle);
   const [bio, setBio] = useState(store.profileBio ?? store.bio ?? "");
@@ -57,6 +61,7 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
   const isFollowing = store.following.includes(person.handle);
 
   const openEdit = () => {
+    setMenuOpen(false);
     setName(store.profileName ?? person.name);
     setUsername(store.profileHandle ?? person.handle);
     setBio(store.profileBio ?? store.bio ?? "");
@@ -77,35 +82,73 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
 
   const likedIds = store.liked.filter((id) => videoById(id));
 
+  // Self menu items
+  const selfMenuItems = [
+    { label: "Edit Profile", action: openEdit },
+    { label: "Share Profile", action: () => { toast("Profile link copied"); setMenuOpen(false); } },
+    { label: "Copy Profile Link", action: () => { toast("Profile link copied"); setMenuOpen(false); } },
+    { label: "Settings & Privacy", action: () => { setMenuOpen(false); void navigate({ to: "/settings" }); } },
+  ];
+
+  // Other user menu items
+  const otherMenuItems = [
+    { label: "Copy Profile Link", action: () => { toast("Profile link copied"); setMenuOpen(false); } },
+    { label: "Report", action: () => { toast("Report submitted"); setMenuOpen(false); } },
+    { label: "Block", action: () => { toast(`${person.short} blocked`); setMenuOpen(false); }, danger: true },
+  ];
+
+  const menuItems = self ? selfMenuItems : otherMenuItems;
+
   return (
     <Screen nav={self}>
+      {/* Bottom-sheet menu */}
+      {menuOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setMenuOpen(false)}
+            className="fixed inset-0 z-40 bg-black/50"
+          />
+          <div className="fixed bottom-0 left-1/2 z-50 w-full max-w-[430px] -translate-x-1/2 rounded-t-2xl bg-zinc-900 pb-8">
+            <div className="mx-auto mt-3 mb-2 h-1 w-10 rounded-full bg-zinc-700" />
+            {menuItems.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.action}
+                className={cn(
+                  "flex w-full items-center px-6 py-4 text-[16px] border-b border-zinc-800 last:border-0",
+                  "danger" in item && item.danger ? "text-red-500" : "text-white",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              className="flex w-full items-center justify-center px-6 py-4 text-[16px] font-semibold text-zinc-400"
+            >
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
       {/* Cover + avatar overlapping the banner */}
       <div className="relative">
         <img src={displayCover} alt="" fetchPriority="high" className="h-40 w-full object-cover" />
         {/* Top bar overlaid on banner */}
         <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-5">
           {self ? <span /> : <BackButton className="text-white" />}
-          <DropdownMenu>
-            <DropdownMenuTrigger aria-label="More options" className="flex size-10 items-center justify-center text-white">
-              <EllipsisVertical className="size-6" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {self ? (
-                <>
-                  <DropdownMenuItem onSelect={openEdit}>Edit Profile</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => toast("Profile link copied")}>Share Profile</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => toast("Profile link copied")}>Copy Profile Link</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void navigate({ to: "/settings" })}>Settings & Privacy</DropdownMenuItem>
-                </>
-              ) : (
-                <>
-                  <DropdownMenuItem onSelect={() => toast("Profile link copied")}>Copy profile link</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => toast("Report submitted")}>Report</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => toast(`${person.short} blocked`)}>Block</DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <button
+            type="button"
+            aria-label="More options"
+            onClick={() => setMenuOpen(true)}
+            className="flex size-10 items-center justify-center text-white"
+          >
+            <EllipsisVertical className="size-6" />
+          </button>
         </div>
         {/* Avatar centred on bottom edge of banner */}
         <div className="absolute -bottom-10 right-4">

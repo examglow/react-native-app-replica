@@ -510,12 +510,18 @@ function VideoForm({
 // ── Main PostPage ────────────────────────────────────────────────────────────
 type Step = "permission" | "picture-form" | "video-form";
 
+const PERMISSION_KEY = "aivid_media_access_granted";
+
 function PostPage() {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [step, setStep] = useState<Step>("permission");
+  // Skip permission screen if user already granted access
+  const alreadyGranted = typeof window !== "undefined" && localStorage.getItem(PERMISSION_KEY) === "1";
+  const [step, setStep] = useState<Step>(alreadyGranted ? "permission" : "permission");
   const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<string | null>(null);
+  // Track if we should show picker immediately (already granted)
+  const [autoOpen, setAutoOpen] = useState(alreadyGranted);
 
   const onFilesChosen = (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -533,27 +539,54 @@ function PostPage() {
     }
   };
 
+  const handleAllow = () => {
+    localStorage.setItem(PERMISSION_KEY, "1");
+    fileRef.current?.click();
+  };
+
+  // If already granted, open picker immediately on mount
+  if (autoOpen) {
+    setAutoOpen(false);
+    setTimeout(() => fileRef.current?.click(), 100);
+  }
+
+  // Hidden file input always rendered
+  const fileInput = (
+    <input
+      ref={fileRef}
+      type="file"
+      accept="image/*,video/*"
+      multiple
+      className="hidden"
+      onChange={(e) => onFilesChosen(e.target.files)}
+    />
+  );
+
+  // ── If already granted, skip straight to the picker (show minimal screen) ─
+  if (alreadyGranted && step === "permission") {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-black gap-4">
+        {fileInput}
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          className="h-12 w-64 rounded-xl bg-red-600 text-[16px] font-semibold text-white"
+        >
+          Choose Photo / Video
+        </button>
+        <button type="button" onClick={() => void navigate({ to: "/" })} className="text-[14px] text-zinc-500">
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
   // ── Permission screen ───────────────────────────────────────────────────
   if (step === "permission") {
     return (
       <div className="relative flex min-h-screen flex-col bg-black">
-        {/* dim bg with blurred gallery preview */}
-        <div className="absolute inset-0 grid grid-cols-3 gap-0.5 opacity-20 pointer-events-none">
-          {selectedPhotos.slice(0, 9).map((src, i) => (
-            <img key={i} src={src} alt="" className="aspect-square w-full object-cover" />
-          ))}
-        </div>
         <div className="absolute inset-0 bg-black/70" />
-
-        {/* Hidden native file picker */}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*,video/*"
-          multiple
-          className="hidden"
-          onChange={(e) => onFilesChosen(e.target.files)}
-        />
+        {fileInput}
 
         <div className="relative flex flex-col items-center justify-center flex-1 px-8 text-center">
           <div className="mb-6 flex items-center justify-center gap-4">
@@ -571,7 +604,7 @@ function PostPage() {
 
           <button
             type="button"
-            onClick={() => fileRef.current?.click()}
+            onClick={handleAllow}
             className="mt-8 h-12 w-full rounded-xl bg-red-600 text-[16px] font-semibold text-white"
           >
             Allow Access
