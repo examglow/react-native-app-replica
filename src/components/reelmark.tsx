@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, BadgeCheck, Bell, Check, CircleUser, Compass, Heart, House, Plus, SquarePlus, Star } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Bell, Check, CircleUser, Compass, Heart, House, Plus, Star } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { type Movie, type Person } from "@/lib/data";
@@ -36,7 +36,7 @@ export function Screen({ children, nav = false }: { children: ReactNode; nav?: b
 const navItems = [
   { to: "/", label: "Home", icon: House, fill: true },
   { to: "/search", label: "Discover", icon: Compass, fill: false },
-  { to: "/post", label: "Post", icon: SquarePlus, fill: false },
+  { to: "/post", label: "Post", icon: Plus, fill: false },
   { to: "/notifications", label: "Inbox", icon: Bell, fill: true },
   { to: "/account", label: "Me", icon: CircleUser, fill: false },
 ] as const;
@@ -182,5 +182,114 @@ export function Missing({ what }: { what: string }) {
         </Link>
       </div>
     </Screen>
+  );
+}
+
+/** Shimmer skeleton block */
+export function Skeleton({ className }: { className?: string }) {
+  return (
+    <div className={cn("animate-pulse rounded-md bg-zinc-800", className)} />
+  );
+}
+
+/** Full profile page skeleton */
+export function ProfileSkeleton() {
+  return (
+    <div className="min-h-screen bg-black">
+      {/* Cover */}
+      <Skeleton className="h-40 w-full rounded-none" />
+      {/* Avatar + name area */}
+      <div className="px-4 pt-3">
+        <div className="flex items-start justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3 w-48" />
+          </div>
+          <Skeleton className="size-20 rounded-full -mt-10" />
+        </div>
+        {/* Stats */}
+        <div className="mt-4 flex gap-6">
+          {[1,2,3,4].map(i => (
+            <div key={i} className="flex flex-col items-center gap-1">
+              <Skeleton className="h-5 w-8" />
+              <Skeleton className="h-3 w-10" />
+            </div>
+          ))}
+        </div>
+        {/* Buttons */}
+        <div className="mt-4 flex gap-3">
+          <Skeleton className="h-9 w-32 rounded-full" />
+          <Skeleton className="h-9 w-24 rounded-full" />
+        </div>
+        {/* Tabs */}
+        <div className="mt-6 flex border-b border-zinc-800 pb-2.5 gap-8">
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-4 w-12" />
+        </div>
+        {/* Grid */}
+        <div className="mt-2 grid grid-cols-3 gap-0.5">
+          {Array.from({length: 6}).map((_, i) => (
+            <Skeleton key={i} className="rounded-sm" style={{ aspectRatio: "9/16" }} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Feed skeleton — single card placeholder */
+export function FeedSkeleton() {
+  return (
+    <div className="bg-black" style={{ height: "100dvh" }}>
+      <Skeleton className="h-full w-full rounded-none" />
+    </div>
+  );
+}
+
+/** Notifications skeleton */
+export function NotificationsSkeleton() {
+  return (
+    <div className="min-h-screen bg-black px-5 pt-6 space-y-3">
+      <Skeleton className="h-6 w-36 mb-4" />
+      {Array.from({length: 6}).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 py-3 border-b border-zinc-800">
+          <Skeleton className="size-11 rounded-full shrink-0" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-48" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <Skeleton className="h-12 w-9 rounded-sm" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Discover skeleton */
+export function DiscoverSkeleton() {
+  return (
+    <div className="min-h-screen bg-black px-4 pt-14 space-y-4">
+      <Skeleton className="h-11 w-full rounded-full" />
+      <div className="grid grid-cols-2 gap-3">
+        {Array.from({length: 8}).map((_, i) => (
+          <Skeleton key={i} className="rounded-2xl" style={{ aspectRatio: "4/3" }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Watchlist skeleton */
+export function WatchlistSkeleton() {
+  return (
+    <div className="min-h-screen bg-black px-4 pt-6 space-y-4">
+      <Skeleton className="h-6 w-32 mb-4" />
+      <div className="grid grid-cols-2 gap-3">
+        {Array.from({length: 6}).map((_, i) => (
+          <Skeleton key={i} className="rounded-lg" style={{ aspectRatio: "16/9" }} />
+        ))}
+      </div>
+    </div>
   );
 }

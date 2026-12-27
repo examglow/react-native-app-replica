@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Search as SearchIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { BackButton } from "@/components/reelmark";
+import { BackButton, DiscoverSkeleton } from "@/components/reelmark";
 import { friends } from "@/lib/data";
 
 export const Route = createFileRoute("/search")({
@@ -32,6 +32,9 @@ const CATEGORIES = [
 
 function DiscoverPage() {
   const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setLoading(false), 500); return () => clearTimeout(t); }, []);
+  if (loading) return <DiscoverSkeleton />;
 
   return (
     <div className="min-h-screen bg-black pb-28">

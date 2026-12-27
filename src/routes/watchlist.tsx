@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Screen } from "@/components/reelmark";
+import { Screen, WatchlistSkeleton } from "@/components/reelmark";
 import { videoById } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -29,6 +29,9 @@ function WatchlistPage() {
   const store = useStore();
   const [tab, setTab] = useState<"saved" | "history">("saved");
   const [history, setHistory] = useState<string[]>(store.watchHistory);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setLoading(false), 500); return () => clearTimeout(t); }, []);
+  if (loading) return <WatchlistSkeleton />;
 
   const savedIds = store.saved.filter((id) => videoById(id));
   const savedList = (savedIds.length > 0 ? savedIds : ["v1", "v3", "v6"])

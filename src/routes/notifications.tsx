@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-import { Avatar, PageHeader, Screen } from "@/components/reelmark";
+import { Avatar, NotificationsSkeleton, PageHeader, Screen } from "@/components/reelmark";
 import { movieById, notices, personByHandle } from "@/lib/data";
 import { useStore } from "@/lib/store";
 
@@ -21,7 +21,9 @@ export const Route = createFileRoute("/notifications")({
 
 function NotificationsPage() {
   const { clearUnread } = useStore();
-  useEffect(() => clearUnread(), [clearUnread]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => { clearUnread(); const t = setTimeout(() => setLoading(false), 500); return () => clearTimeout(t); }, [clearUnread]);
+  if (loading) return <NotificationsSkeleton />;
   return (
     <Screen nav>
       <PageHeader title="Notifications" />

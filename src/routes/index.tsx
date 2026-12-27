@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Bookmark, Eye, Heart, MessageCircle, Music, Plus, Share2 } from "lucide-react";
-import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Bookmark, Heart, MessageCircle, Music, Plus, Share2 } from "lucide-react";
+import { useEffect, useState } from "react";
 
-import { BottomNav } from "@/components/reelmark";
+import { BottomNav, FeedSkeleton } from "@/components/reelmark";
 import { AI_VIDEOS, type Video } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -28,35 +28,46 @@ function VideoCard({ video }: { video: Video }) {
   const isFollowing = store.following.includes(creatorHandle);
 
   return (
-    <section className="relative snap-start w-full overflow-hidden bg-black" style={{ height: "100dvh" }}>
-      {/* Full-bleed background — extends behind status bar */}
+    <section
+      className="relative snap-start w-full overflow-hidden bg-black"
+      style={{ height: "100svh" }}
+    >
+      {/* Full-bleed image — reaches behind iPhone status bar */}
       <img
         src={video.thumb}
         alt={video.title}
         className="absolute inset-0 h-full w-full object-cover"
-        style={{ top: 0 }}
       />
-      {/* Gradients */}
+      {/* Bottom gradient */}
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
-      {/* subtle top darkening so status bar text stays readable */}
-      <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/50 to-transparent" />
+      {/* Top gradient — darkens status bar area */}
+      <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/60 to-transparent" />
 
-      {/* Bottom-left info — sits above nav bar */}
-      <div className="absolute left-4 right-20 pointer-events-none" style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom, 0px))" }}>
+      {/* Bottom-left info */}
+      <div
+        className="absolute left-4 right-20 pointer-events-none"
+        style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom, 0px))" }}
+      >
         <div className="flex items-center gap-2">
-          <img src={video.avatar} alt="" loading="lazy" className="size-8 rounded-full object-cover" />
-          <span className="text-[14px] font-bold text-white drop-shadow">{video.creator}</span>
+          <img
+            src={video.avatar}
+            alt=""
+            loading="lazy"
+            className="size-8 rounded-full object-cover"
+          />
+          <span className="text-[14px] font-bold text-white drop-shadow">
+            {video.creator}
+          </span>
         </div>
-        <h2 className="mt-1.5 text-[14px] font-semibold text-white drop-shadow">{video.title}</h2>
-        <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-zinc-200">{video.desc}</p>
+        <h2 className="mt-1.5 text-[14px] font-semibold text-white drop-shadow">
+          {video.title}
+        </h2>
+        <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-zinc-200">
+          {video.desc}
+        </p>
         <p className="mt-2 flex items-center gap-1.5 text-[12px] text-white/80">
           <Music className="size-3.5 shrink-0" />
           <span className="truncate">Original Sound — {video.creator}</span>
-        </p>
-        {/* Views count */}
-        <p className="mt-1.5 flex items-center gap-1 text-[11px] text-white/70">
-          <Eye className="size-3.5 shrink-0" />
-          {video.views} views
         </p>
       </div>
 
@@ -65,20 +76,31 @@ function VideoCard({ video }: { video: Video }) {
         className="absolute right-3 flex flex-col items-center gap-5"
         style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom, 0px))" }}
       >
-        {/* Follow */}
-        <button
-          type="button"
-          aria-label={isFollowing ? `Unfollow ${video.creator}` : `Follow ${video.creator}`}
-          onClick={() => store.toggleFollow(creatorHandle)}
-          className="relative"
-        >
-          <img src={video.avatar} alt="" loading="lazy" className="size-10 rounded-full border-2 border-white object-cover" />
+        {/* Avatar — tap goes to profile; + badge follows */}
+        <div className="relative">
+          <Link
+            to="/profile/$handle"
+            params={{ handle: creatorHandle }}
+            aria-label={`View ${video.creator}'s profile`}
+          >
+            <img
+              src={video.avatar}
+              alt=""
+              loading="lazy"
+              className="size-10 rounded-full border-2 border-white object-cover"
+            />
+          </Link>
           {!isFollowing && (
-            <span className="absolute -bottom-1.5 left-1/2 flex h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-red-500 text-white">
+            <button
+              type="button"
+              aria-label={`Follow ${video.creator}`}
+              onClick={() => store.toggleFollow(creatorHandle)}
+              className="absolute -bottom-1.5 left-1/2 flex h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-red-500 text-white"
+            >
               <Plus className="size-3" />
-            </span>
+            </button>
           )}
-        </button>
+        </div>
 
         {/* Like */}
         <button
@@ -119,24 +141,36 @@ function VideoCard({ video }: { video: Video }) {
 }
 
 function Home() {
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Simulate brief load then show feed
+    const t = setTimeout(() => setLoading(false), 600);
+    return () => clearTimeout(t);
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="relative bg-black" style={{ height: "100svh" }}>
+        <div className="relative mx-auto bg-black" style={{ height: "100svh", maxWidth: 430 }}>
+          <FeedSkeleton />
+          <BottomNav />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    // Full-screen container — no max-width, no overflow:hidden on outer so the
-    // content bleeds behind the iOS status bar naturally via 100dvh
-    <div className="relative bg-black" style={{ height: "100dvh" }}>
-      <div
-        className="relative mx-auto bg-black"
-        style={{ height: "100dvh", maxWidth: 430 }}
-      >
-        {/* snap feed — overscroll-none prevents rubber-band gaps */}
+    <div className="relative bg-black" style={{ height: "100svh" }}>
+      <div className="relative mx-auto bg-black" style={{ height: "100svh", maxWidth: 430 }}>
         <div
           className="snap-y snap-mandatory overflow-y-scroll overscroll-none"
-          style={{ height: "100dvh" }}
+          style={{ height: "100svh" }}
         >
           {AI_VIDEOS.map((video) => (
             <VideoCard key={video.id} video={video} />
           ))}
         </div>
-
         <BottomNav />
       </div>
     </div>

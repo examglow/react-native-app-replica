@@ -1,9 +1,9 @@
 import { Camera, EllipsisVertical, Eye, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 
-import { BackButton, Screen, Verified } from "@/components/reelmark";
+import { BackButton, ProfileSkeleton, Screen, Verified } from "@/components/reelmark";
 import { AI_VIDEOS, coverImage, videoById, type Person } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -44,7 +44,14 @@ function VideoGrid({ ids, fallback }: { ids: string[]; fallback: string[] }) {
 export function ProfileView({ person, tab: rawTab, self = false }: { person: Person; tab: string | undefined; self?: boolean }) {
   const store = useStore();
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
   const [tabPick, setTabPick] = useState<"videos" | "liked" | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setLoading(false), 500);
+    return () => clearTimeout(t);
+  }, [person.handle]);
+
   const tab = tabPick ?? (rawTab === "liked" ? "liked" : "videos");
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -81,6 +88,8 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
   };
 
   const likedIds = store.liked.filter((id) => videoById(id));
+
+  if (loading) return <ProfileSkeleton />;
 
   // Self menu items
   const selfMenuItems = [
@@ -141,14 +150,19 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
         {/* Top bar overlaid on banner */}
         <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-5">
           {self ? <span /> : <BackButton className="text-white" />}
-          <button
-            type="button"
-            aria-label="More options"
-            onClick={() => setMenuOpen(true)}
-            className="flex size-10 items-center justify-center text-white"
-          >
-            <EllipsisVertical className="size-6" />
-          </button>
+          {/* 3-dot only for own profile */}
+          {self ? (
+            <button
+              type="button"
+              aria-label="More options"
+              onClick={() => setMenuOpen(true)}
+              className="flex size-10 items-center justify-center text-white"
+            >
+              <EllipsisVertical className="size-6" />
+            </button>
+          ) : (
+            <span />
+          )}
         </div>
         {/* Avatar centred on bottom edge of banner */}
         <div className="absolute -bottom-10 right-4">
@@ -163,79 +177,86 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
       </div>
 
       {/* Content starts below banner + avatar overlap */}
-      <div className="px-4 pt-12">
-        <div className="flex flex-col items-center">
-          <h1 className="mt-2 flex items-center gap-1.5 text-[18px] font-bold text-white">
+      <div className="px-4 pt-3">
+        {/* Name + handle on the LEFT; avatar is on the right edge of the banner */}
+        <div className="min-h-[3rem]">
+          <h1 className="flex items-center gap-1.5 text-[18px] font-bold text-white leading-tight">
             {displayName}
             {person.verified ? <Verified /> : null}
           </h1>
           <p className="text-[13px] text-zinc-400">@{displayHandle}</p>
-          {displayBio ? <p className="mt-1 px-8 text-center text-[13px] text-zinc-300">{displayBio}</p> : null}
-
-          <p className="mt-2 flex items-center gap-6">
-            <span className="flex flex-col items-center">
-              <b className="text-[16px] font-bold text-white">{person.films}</b>
-              <span className="text-[11px] text-zinc-400">Videos</span>
-            </span>
-            <span className="flex flex-col items-center">
-              <b className="text-[16px] font-bold text-white">{person.followers + (isFollowing ? 1 : 0)}</b>
-              <span className="text-[11px] text-zinc-400">Followers</span>
-            </span>
-            <span className="flex flex-col items-center">
-              <b className="text-[16px] font-bold text-white">{person.following}</b>
-              <span className="text-[11px] text-zinc-400">Following</span>
-            </span>
-            <span className="flex flex-col items-center">
-              <b className="text-[16px] font-bold text-white">{formatCount(person.films * 847)}</b>
-              <span className="text-[11px] text-zinc-400">Likes</span>
-            </span>
-          </p>
-
-          <div className="mt-4 flex items-center justify-center gap-3">
-            {self ? (
-              <>
-                <button
-                  type="button"
-                  onClick={openEdit}
-                  className="rounded-full border border-zinc-600 px-8 py-2 text-[14px] font-medium text-white"
-                >
-                  Edit Profile
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toast("Upload flow opens here")}
-                  className="rounded-full bg-red-600 px-6 py-2 text-[14px] font-medium text-white"
-                >
-                  New Post
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  aria-pressed={isFollowing}
-                  onClick={() => store.toggleFollow(person.handle)}
-                  className={cn(
-                    "rounded-full px-8 py-2 text-[14px] font-medium",
-                    isFollowing
-                      ? "border border-zinc-600 bg-transparent text-white"
-                      : "bg-red-600 text-white",
-                  )}
-                >
-                  {isFollowing ? "Following" : "Follow"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toast(`Message to ${person.short}`, { description: "Messaging isn't available yet." })}
-                  className="rounded-full border border-zinc-600 px-6 py-2 text-[14px] font-medium text-white"
-                >
-                  Message
-                </button>
-              </>
-            )}
-          </div>
+          {displayBio ? (
+            <p className="mt-1 text-[13px] text-zinc-300 max-w-[70%]">{displayBio}</p>
+          ) : null}
         </div>
 
+        {/* Stats row — moved up, sits right under name */}
+        <p className="mt-3 flex items-center gap-5">
+          <span className="flex flex-col items-center">
+            <b className="text-[15px] font-bold text-white">{person.films}</b>
+            <span className="text-[11px] text-zinc-400">Videos</span>
+          </span>
+          <span className="flex flex-col items-center">
+            <b className="text-[15px] font-bold text-white">{person.followers + (isFollowing ? 1 : 0)}</b>
+            <span className="text-[11px] text-zinc-400">Followers</span>
+          </span>
+          <span className="flex flex-col items-center">
+            <b className="text-[15px] font-bold text-white">{person.following}</b>
+            <span className="text-[11px] text-zinc-400">Following</span>
+          </span>
+          <span className="flex flex-col items-center">
+            <b className="text-[15px] font-bold text-white">{formatCount(person.films * 847)}</b>
+            <span className="text-[11px] text-zinc-400">Likes</span>
+          </span>
+        </p>
+
+        {/* Action buttons */}
+        <div className="mt-3 flex items-center gap-3">
+          {self ? (
+            <>
+              <button
+                type="button"
+                onClick={openEdit}
+                className="rounded-full border border-zinc-600 px-8 py-2 text-[14px] font-medium text-white"
+              >
+                Edit Profile
+              </button>
+              <button
+                type="button"
+                onClick={() => toast("Upload flow opens here")}
+                className="rounded-full bg-red-600 px-6 py-2 text-[14px] font-medium text-white"
+              >
+                New Post
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-pressed={isFollowing}
+                onClick={() => store.toggleFollow(person.handle)}
+                className={cn(
+                  "rounded-full px-8 py-2 text-[14px] font-medium",
+                  isFollowing
+                    ? "border border-zinc-600 bg-transparent text-white"
+                    : "bg-red-600 text-white",
+                )}
+              >
+                {isFollowing ? "Following" : "Follow"}
+              </button>
+              <button
+                type="button"
+                onClick={() => toast(`Message to ${person.short}`, { description: "Messaging isn't available yet." })}
+                className="rounded-full border border-zinc-600 px-6 py-2 text-[14px] font-medium text-white"
+              >
+                Message
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="px-4">
         <nav aria-label="Profile sections" className="mt-6 flex border-b border-zinc-800">
           {TABS.map(([key, label]) => (
             <button
