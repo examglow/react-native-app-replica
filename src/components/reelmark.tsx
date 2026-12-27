@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, BadgeCheck, Bell, Check, CircleUser, Heart, House, Plus, SquarePlus, Star } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Bell, Check, CircleUser, Compass, Heart, House, Plus, SquarePlus, Star } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { type Movie, type Person } from "@/lib/data";
@@ -35,10 +35,10 @@ export function Screen({ children, nav = false }: { children: ReactNode; nav?: b
 
 const navItems = [
   { to: "/", label: "Home", icon: House, fill: true },
-  { to: "/watchlist", label: "Watchlist", icon: Heart, fill: true },
+  { to: "/search", label: "Discover", icon: Compass, fill: false },
   { to: "/post", label: "Post", icon: SquarePlus, fill: false },
-  { to: "/notifications", label: "Notifications", icon: Bell, fill: true },
-  { to: "/account", label: "Account", icon: CircleUser, fill: false },
+  { to: "/notifications", label: "Inbox", icon: Bell, fill: true },
+  { to: "/account", label: "Me", icon: CircleUser, fill: false },
 ] as const;
 
 export function BottomNav() {
@@ -48,7 +48,8 @@ export function BottomNav() {
       aria-label="Main"
       className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2"
     >
-      <div className="flex items-center gap-1 rounded-full border border-white/10 bg-zinc-900/90 px-2 py-2 shadow-2xl backdrop-blur-xl">
+      <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-2 shadow-2xl backdrop-blur-2xl"
+           style={{ WebkitBackdropFilter: "blur(24px)" }}>
         {navItems.map(({ to, label, icon: Icon, fill }) => (
           <Link
             key={to}

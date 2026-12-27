@@ -74,8 +74,10 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
 
   return (
     <Screen nav={self}>
+      {/* Cover + avatar overlapping the banner */}
       <div className="relative">
         <img src={displayCover} alt="" fetchPriority="high" className="h-40 w-full object-cover" />
+        {/* Top bar overlaid on banner */}
         <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-5">
           {self ? <span /> : <BackButton className="text-white" />}
           <DropdownMenu>
@@ -99,10 +101,8 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
-
-      <div className="px-4">
-        <div className="-mt-10 flex flex-col items-center">
+        {/* Avatar centred on bottom edge of banner */}
+        <div className="absolute -bottom-10 left-1/2 -translate-x-1/2">
           {displayAvatar ? (
             <img src={displayAvatar} alt={person.name} className="size-20 rounded-full border-2 border-white object-cover" />
           ) : (
@@ -110,6 +110,12 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
               {person.name.split(" ").map((w) => w[0] ?? "").join("").slice(0, 2)}
             </span>
           )}
+        </div>
+      </div>
+
+      {/* Content starts below banner + avatar overlap */}
+      <div className="px-4 pt-12">
+        <div className="flex flex-col items-center">
           <h1 className="mt-2 flex items-center gap-1.5 text-[18px] font-bold text-white">
             {displayName}
             {person.verified ? <Verified /> : null}
