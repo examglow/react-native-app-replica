@@ -15,9 +15,9 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  vite: {
-    preview: {
-      allowedHosts: ["react-native-app-replica.onrender.com"],
-    },
+  // Use node-server preset so the build produces a plain Node.js server
+  // that can run on Render (instead of the default cloudflare-module preset).
+  nitro: {
+    preset: "node-server",
   },
 });
