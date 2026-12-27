@@ -48,26 +48,25 @@ export function BottomNav() {
       aria-label="Main"
       className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2"
     >
-      <div className="flex items-center gap-1 rounded-full border border-white/10 bg-zinc-900/90 px-3 py-2 shadow-2xl backdrop-blur-xl">
+      <div className="flex items-center gap-1 rounded-full border border-white/10 bg-zinc-900/90 px-2 py-2 shadow-2xl backdrop-blur-xl">
         {navItems.map(({ to, label, icon: Icon, fill }) => (
           <Link
             key={to}
             to={to}
             activeOptions={{ exact: true, includeSearch: false }}
-            activeProps={{ className: "text-white bg-white/15 rounded-full" }}
+            activeProps={{ className: "text-white bg-white/15" }}
             inactiveProps={{ className: "text-zinc-400 hover:text-white" }}
-            className="relative flex flex-col items-center gap-0.5 rounded-full px-3.5 py-2 text-[10px] font-medium transition-all"
-            aria-label={label}
+            className="relative flex flex-col items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-medium transition-all"
           >
             <span className="relative">
               <Icon className="size-5" {...(fill ? { fill: "currentColor" } : {})} />
               {to === "/notifications" && unread > 0 ? (
-                <span className="absolute -top-1.5 -right-2 rounded-full bg-primary px-1 text-[9px] leading-4 font-semibold text-primary-foreground">
+                <span className="absolute -top-1.5 -right-2 rounded-full bg-red-500 px-1 text-[9px] leading-4 font-semibold text-white">
                   {unread}
                 </span>
               ) : null}
             </span>
-            <span className="hidden sm:block">{label}</span>
+            <span>{label}</span>
           </Link>
         ))}
       </div>

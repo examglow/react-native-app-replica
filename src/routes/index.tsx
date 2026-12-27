@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bell, Play, Search, Sparkles, TrendingUp } from "lucide-react";
+import { Bell, Info, Play, Search } from "lucide-react";
 import { useState } from "react";
 
 import { Screen } from "@/components/reelmark";
@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "AIVid — Watch AI-generated videos" },
-      { name: "description", content: "Discover and watch the best AI-generated videos, tutorials, and experiments." },
-      { property: "og:title", content: "AIVid — Watch AI-generated videos" },
+      { title: "AIVid — Watch AI Videos" },
+      { name: "description", content: "Discover and watch the best AI-generated videos." },
+      { property: "og:title", content: "AIVid — Watch AI Videos" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -32,6 +32,7 @@ const AI_VIDEOS = [
     trending: true,
     thumb: "https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?w=600&q=80",
     avatar: "https://i.pravatar.cc/40?img=12",
+    description: "Watch as AI constructs entire worlds, characters and storylines from nothing — rendered in stunning 4K.",
   },
   {
     id: "v2",
@@ -43,6 +44,7 @@ const AI_VIDEOS = [
     trending: true,
     thumb: "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=600&q=80",
     avatar: "https://i.pravatar.cc/40?img=20",
+    description: "From prompt to full album — Suno AI produces 12 tracks with lyrics, instruments and mastering.",
   },
   {
     id: "v3",
@@ -54,6 +56,7 @@ const AI_VIDEOS = [
     trending: false,
     thumb: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&q=80",
     avatar: "https://i.pravatar.cc/40?img=33",
+    description: "Deep neural networks visualise their internal states in hypnotic, ever-shifting dreamscapes.",
   },
   {
     id: "v4",
@@ -65,6 +68,7 @@ const AI_VIDEOS = [
     trending: true,
     thumb: "https://images.unsplash.com/photo-1529699211952-734e80c4d42b?w=600&q=80",
     avatar: "https://i.pravatar.cc/40?img=44",
+    description: "The world chess champion faces the latest language model in a match that changes everything.",
   },
   {
     id: "v5",
@@ -76,6 +80,7 @@ const AI_VIDEOS = [
     trending: false,
     thumb: "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=600&q=80",
     avatar: "https://i.pravatar.cc/40?img=55",
+    description: "Qubits, superposition and entanglement — explained through AI-generated animations anyone can understand.",
   },
   {
     id: "v6",
@@ -87,6 +92,7 @@ const AI_VIDEOS = [
     trending: true,
     thumb: "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=600&q=80",
     avatar: "https://i.pravatar.cc/40?img=60",
+    description: "A complete 7-minute narrative short film — script, visuals, voice and score — made entirely by AI.",
   },
   {
     id: "v7",
@@ -98,6 +104,7 @@ const AI_VIDEOS = [
     trending: true,
     thumb: "https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=600&q=80",
     avatar: "https://i.pravatar.cc/40?img=66",
+    description: "OpenAI's Sora model generates a living, breathing city — streets, people, weather and all.",
   },
   {
     id: "v8",
@@ -109,79 +116,63 @@ const AI_VIDEOS = [
     trending: false,
     thumb: "https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?w=600&q=80",
     avatar: "https://i.pravatar.cc/40?img=7",
+    description: "See dinosaurs, mammoths and terror birds move with biologically accurate AI motion generation.",
+  },
+  {
+    id: "v9",
+    title: "AI Scores a Hollywood Action Scene",
+    creator: "CinematicAI",
+    views: "620K",
+    duration: "6:45",
+    category: "Music",
+    trending: false,
+    thumb: "https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600&q=80",
+    avatar: "https://i.pravatar.cc/40?img=8",
+    description: "Watch an AI composer sync an orchestral score to an action sequence in real time.",
+  },
+  {
+    id: "v10",
+    title: "AI Builds a Playable Game in 60 Seconds",
+    creator: "GameForge AI",
+    views: "5.3M",
+    duration: "4:20",
+    category: "Gaming",
+    trending: true,
+    thumb: "https://images.unsplash.com/photo-1612036782180-6f0b6cd846fe?w=600&q=80",
+    avatar: "https://i.pravatar.cc/40?img=9",
+    description: "From a single text prompt to a fully playable browser game — no human code written.",
   },
 ];
 
-function VideoCard({ video }: { video: (typeof AI_VIDEOS)[number] }) {
+// Hero is always the first trending video
+const HERO = AI_VIDEOS.find((v) => v.trending)!;
+
+function PosterCard({ video }: { video: (typeof AI_VIDEOS)[number] }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl bg-zinc-900 cursor-pointer">
-      {/* Thumbnail */}
-      <div className="relative aspect-video w-full overflow-hidden">
-        <img
-          src={video.thumb}
-          alt={video.title}
-          loading="lazy"
-          className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
-        {/* Play button */}
-        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-          <div className="flex size-14 items-center justify-center rounded-full bg-white/20 backdrop-blur-md border border-white/30">
-            <Play className="size-6 fill-white text-white ml-0.5" />
-          </div>
-        </div>
-        {/* Duration badge */}
-        <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-medium text-white">
-          {video.duration}
-        </span>
-        {/* Trending badge */}
-        {video.trending && (
-          <span className="absolute top-2 left-2 flex items-center gap-1 rounded-full bg-rose-500/90 px-2 py-0.5 text-[10px] font-semibold text-white">
-            <TrendingUp className="size-3" />
-            Trending
-          </span>
-        )}
-      </div>
-      {/* Info */}
-      <div className="flex gap-3 p-3">
-        <img
-          src={video.avatar}
-          alt={video.creator}
-          className="size-9 shrink-0 rounded-full object-cover mt-0.5"
-        />
-        <div className="min-w-0">
-          <p className="line-clamp-2 text-[13px] font-medium leading-snug text-white">{video.title}</p>
-          <p className="mt-1 text-[12px] text-zinc-400">{video.creator}</p>
-          <p className="text-[11px] text-zinc-500">{video.views} views</p>
-        </div>
+    <div className="group relative w-32 shrink-0 cursor-pointer overflow-hidden rounded-md">
+      <img
+        src={video.thumb}
+        alt={video.title}
+        loading="lazy"
+        className="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-105"
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-end p-2">
+        <p className="line-clamp-2 text-[10px] font-medium text-white leading-tight">{video.title}</p>
       </div>
     </div>
   );
 }
 
-function FeaturedCard({ video }: { video: (typeof AI_VIDEOS)[number] }) {
+function Row({ title, videos }: { title: string; videos: (typeof AI_VIDEOS) }) {
   return (
-    <div className="relative h-56 w-72 shrink-0 overflow-hidden rounded-2xl cursor-pointer group">
-      <img
-        src={video.thumb}
-        alt={video.title}
-        className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-        <div className="flex size-12 items-center justify-center rounded-full bg-white/20 backdrop-blur-md border border-white/30">
-          <Play className="size-5 fill-white text-white ml-0.5" />
-        </div>
+    <section aria-label={title} className="mt-6">
+      <h2 className="mb-3 px-4 text-[15px] font-semibold text-white">{title}</h2>
+      <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-1">
+        {videos.map((v) => (
+          <PosterCard key={v.id} video={v} />
+        ))}
       </div>
-      <div className="absolute bottom-0 left-0 right-0 p-4">
-        <span className="mb-1 inline-block rounded-full bg-violet-500/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-          {video.category}
-        </span>
-        <p className="line-clamp-2 text-[13px] font-semibold text-white leading-snug">{video.title}</p>
-        <p className="mt-1 text-[11px] text-zinc-300">{video.views} views · {video.duration}</p>
-      </div>
-    </div>
+    </section>
   );
 }
 
@@ -189,65 +180,77 @@ function Home() {
   const [activeCategory, setActiveCategory] = useState<Category>("All");
 
   const filtered =
-    activeCategory === "All"
-      ? AI_VIDEOS
-      : AI_VIDEOS.filter((v) => v.category === activeCategory);
+    activeCategory === "All" ? AI_VIDEOS : AI_VIDEOS.filter((v) => v.category === activeCategory);
 
-  const featured = AI_VIDEOS.filter((v) => v.trending).slice(0, 4);
+  const trending   = AI_VIDEOS.filter((v) => v.trending);
+  const newUploads = [...AI_VIDEOS].reverse().slice(0, 6);
+  const artPicks   = AI_VIDEOS.filter((v) => v.category === "Art");
+  const sciTech    = AI_VIDEOS.filter((v) => v.category === "Science" || v.category === "Tech");
 
   return (
     <Screen nav>
-      {/* Header */}
-      <header className="flex items-center justify-between px-5 pt-8 pb-4">
-        <div>
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="size-5 text-violet-400" />
-            <span className="text-[22px] font-bold text-white tracking-tight">AIVid</span>
-          </div>
-          <p className="text-[12px] text-zinc-500 mt-0.5">AI-generated videos only</p>
-        </div>
+      {/* ── Top nav ── */}
+      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-4 pt-10 pb-4 bg-gradient-to-b from-black/80 to-transparent">
+        <span className="text-[22px] font-extrabold tracking-tight text-red-600 select-none">AIVid</span>
         <div className="flex items-center gap-2">
-          <Link
-            to="/notifications"
-            aria-label="Notifications"
-            className="flex size-10 items-center justify-center rounded-full bg-zinc-900 text-zinc-400 hover:text-white transition-colors"
-          >
-            <Bell className="size-5" />
+          <Link to="/notifications" aria-label="Notifications" className="text-white/80 hover:text-white transition-colors">
+            <Bell className="size-6" />
           </Link>
-          <Link
-            to="/search"
-            aria-label="Search"
-            className="flex size-10 items-center justify-center rounded-full bg-zinc-900 text-zinc-400 hover:text-white transition-colors"
-          >
-            <Search className="size-5" />
+          <Link to="/search" aria-label="Search" className="text-white/80 hover:text-white transition-colors">
+            <Search className="size-6" />
           </Link>
         </div>
       </header>
 
-      {/* Featured horizontal scroll */}
-      <section aria-label="Featured">
-        <h2 className="px-5 mb-3 text-[13px] font-semibold uppercase tracking-widest text-zinc-500">
-          🔥 Featured
-        </h2>
-        <div className="no-scrollbar flex gap-3 overflow-x-auto px-5 pb-2">
-          {featured.map((v) => (
-            <FeaturedCard key={v.id} video={v} />
-          ))}
+      {/* ── Hero banner ── */}
+      <div className="relative h-[70vw] max-h-[320px] w-full overflow-hidden">
+        <img
+          src={HERO.thumb}
+          alt={HERO.title}
+          className="size-full object-cover"
+        />
+        {/* gradient */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+        {/* hero text */}
+        <div className="absolute bottom-0 left-0 right-0 px-4 pb-5">
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-widest text-red-500">
+            #{1} on AIVid today
+          </p>
+          <h1 className="text-[20px] font-bold leading-tight text-white drop-shadow-lg line-clamp-2">
+            {HERO.title}
+          </h1>
+          <p className="mt-1 line-clamp-2 text-[12px] text-zinc-300">{HERO.description}</p>
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              className="flex items-center gap-1.5 rounded-md bg-white px-5 py-2 text-[13px] font-bold text-black hover:bg-white/90 transition-colors"
+            >
+              <Play className="size-4 fill-black" />
+              Play
+            </button>
+            <button
+              type="button"
+              className="flex items-center gap-1.5 rounded-md bg-zinc-600/70 px-4 py-2 text-[13px] font-semibold text-white hover:bg-zinc-600 transition-colors backdrop-blur-sm"
+            >
+              <Info className="size-4" />
+              More Info
+            </button>
+          </div>
         </div>
-      </section>
+      </div>
 
-      {/* Category pills */}
-      <div className="no-scrollbar flex gap-2 overflow-x-auto px-5 py-4">
+      {/* ── Category pills ── */}
+      <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 bg-black">
         {CATEGORIES.map((cat) => (
           <button
             key={cat}
             type="button"
             onClick={() => setActiveCategory(cat)}
             className={cn(
-              "shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium transition-all",
+              "shrink-0 rounded-full border px-4 py-1 text-[12px] font-medium transition-all",
               activeCategory === cat
-                ? "bg-violet-600 text-white shadow-lg shadow-violet-500/30"
-                : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-white",
+                ? "border-white bg-white text-black"
+                : "border-zinc-600 bg-transparent text-zinc-300 hover:border-white hover:text-white",
             )}
           >
             {cat}
@@ -255,12 +258,19 @@ function Home() {
         ))}
       </div>
 
-      {/* Video grid */}
-      <section aria-label="Videos" className="grid grid-cols-1 gap-4 px-5 pb-4">
-        {filtered.map((video) => (
-          <VideoCard key={video.id} video={video} />
-        ))}
-      </section>
+      {/* ── Rows ── */}
+      <div className="bg-black pb-4">
+        {activeCategory === "All" ? (
+          <>
+            <Row title="Trending Now" videos={trending} />
+            <Row title="New Uploads" videos={newUploads} />
+            <Row title="Art & Creativity" videos={artPicks} />
+            <Row title="Science & Tech" videos={sciTech} />
+          </>
+        ) : (
+          <Row title={activeCategory} videos={filtered} />
+        )}
+      </div>
     </Screen>
   );
 }
