@@ -1,19 +1,23 @@
-import alfikriImg from "@/assets/alfikri.jpg.asset.json";
-import avatarImg from "@/assets/avatar.jpg.asset.json";
-import cast1 from "@/assets/cast1.jpg.asset.json";
-import cast2 from "@/assets/cast2.jpg.asset.json";
-import cast3 from "@/assets/cast3.jpg.asset.json";
-import coverImg from "@/assets/cover.jpg.asset.json";
-import devonImg from "@/assets/devon.jpg.asset.json";
-import edwardsImg from "@/assets/edwards.jpg.asset.json";
-import kathrynImg from "@/assets/kathryn.jpg.asset.json";
-import lostImg from "@/assets/lost.jpg.asset.json";
-import onepieceImg from "@/assets/onepiece.jpg.asset.json";
-import sarahImg from "@/assets/sarah.jpg.asset.json";
-import scarpettaImg from "@/assets/scarpetta.jpg.asset.json";
-import shadowsImg from "@/assets/shadows-edge.jpg.asset.json";
-import warmachineImg from "@/assets/warmachine.jpg.asset.json";
-import zootopiaImg from "@/assets/zootopia.jpg.asset.json";
+// Public image URLs — replaces Lovable private CDN assets that only resolve
+// inside the Lovable sandbox and are unavailable on external deployments.
+const imgs = {
+  alfikri:   "https://i.pravatar.cc/150?img=11",
+  avatar:    "https://images.unsplash.com/photo-1636975832792-56238f4ebf6a?w=400&q=80",
+  cast1:     "https://i.pravatar.cc/150?img=32",
+  cast2:     "https://i.pravatar.cc/150?img=15",
+  cast3:     "https://i.pravatar.cc/150?img=59",
+  cover:     "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=800&q=80",
+  devon:     "https://i.pravatar.cc/150?img=52",
+  edwards:   "https://i.pravatar.cc/150?img=67",
+  kathryn:   "https://i.pravatar.cc/150?img=47",
+  lost:      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&q=80",
+  onepiece:  "https://images.unsplash.com/photo-1612036782180-6f0b6cd846fe?w=400&q=80",
+  sarah:     "https://i.pravatar.cc/150?img=5",
+  scarpetta: "https://images.unsplash.com/photo-1587899897387-091de70b2e43?w=400&q=80",
+  shadows:   "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=400&q=80",
+  warmachine:"https://images.unsplash.com/photo-1534447677768-be436bb09401?w=400&q=80",
+  zootopia:  "https://images.unsplash.com/photo-1581824043583-6904b080a19c?w=400&q=80",
+};
 
 export type CastMember = { name: string; role: string; photo?: string };
 
@@ -38,7 +42,7 @@ export const movies: Movie[] = [
     id: "zootopia-2",
     title: "Zootopia 2",
     year: 2025,
-    poster: zootopiaImg.url,
+    poster: imgs.zootopia,
     rating: 8.6,
     cert: "TV-MA",
     age: "14+",
@@ -49,16 +53,16 @@ export const movies: Movie[] = [
     director: "Jared Bush, Byron Howard",
     platforms: ["Netflix", "Prime Video", "Apple TV"],
     cast: [
-      { name: "Ginnifer Goodwin", role: "Judy Hopps (voice)", photo: cast1.url },
-      { name: "Jason Bateman", role: "Nick Wilde (voice)", photo: cast2.url },
-      { name: "Ke Huy Quan", role: "Gary Snake (voice)", photo: cast3.url },
+      { name: "Ginnifer Goodwin", role: "Judy Hopps (voice)", photo: imgs.cast1 },
+      { name: "Jason Bateman", role: "Nick Wilde (voice)", photo: imgs.cast2 },
+      { name: "Ke Huy Quan", role: "Gary Snake (voice)", photo: imgs.cast3 },
     ],
   },
   {
     id: "one-piece",
     title: "ONE PIECE",
     year: 2023,
-    poster: onepieceImg.url,
+    poster: imgs.onepiece,
     rating: 9.0,
     cert: "TV-MA",
     age: "14+",
@@ -78,7 +82,7 @@ export const movies: Movie[] = [
     id: "scarpetta",
     title: "SCARPETTA",
     year: 2026,
-    poster: scarpettaImg.url,
+    poster: imgs.scarpetta,
     rating: 7.6,
     cert: "TV-MA",
     age: "16+",
@@ -98,7 +102,7 @@ export const movies: Movie[] = [
     id: "war-machine",
     title: "WAR MACHINE",
     year: 2026,
-    poster: warmachineImg.url,
+    poster: imgs.warmachine,
     rating: 6.8,
     cert: "R",
     age: "16+",
@@ -118,7 +122,7 @@ export const movies: Movie[] = [
     id: "avatar",
     title: "AVATAR",
     year: 2025,
-    poster: avatarImg.url,
+    poster: imgs.avatar,
     rating: 9.2,
     cert: "PG-13",
     age: "13+",
@@ -138,7 +142,7 @@ export const movies: Movie[] = [
     id: "shadows-edge",
     title: "THE SHADOW'S EDGE",
     year: 2025,
-    poster: shadowsImg.url,
+    poster: imgs.shadows,
     rating: 8.4,
     cert: "R",
     age: "16+",
@@ -158,7 +162,7 @@ export const movies: Movie[] = [
     id: "lost",
     title: "LOST",
     year: 2004,
-    poster: lostImg.url,
+    poster: imgs.lost,
     rating: 7.9,
     cert: "TV-14",
     age: "14+",
@@ -193,7 +197,7 @@ export type Person = {
 };
 
 export const ME = "jordanreyes";
-export const coverImage = coverImg.url;
+export const coverImage = imgs.cover;
 
 const taste = (a: number, b: number, c: number): Person["taste"] => [
   { label: "Sci-Fi", emoji: "🚀", pct: a, tone: "primary" },
@@ -206,7 +210,7 @@ export const people: Person[] = [
     handle: "alfikridjati",
     name: "Alfikri Djati",
     short: "Alfikri",
-    avatar: alfikriImg.url,
+    avatar: imgs.alfikri,
     verified: true,
     films: 247,
     following: 38,
@@ -219,7 +223,7 @@ export const people: Person[] = [
     handle: "edwards",
     name: "Edwards",
     short: "Edwards",
-    avatar: edwardsImg.url,
+    avatar: imgs.edwards,
     verified: false,
     films: 96,
     following: 51,
@@ -232,7 +236,7 @@ export const people: Person[] = [
     handle: "sarah",
     name: "Sarah",
     short: "Sarah",
-    avatar: sarahImg.url,
+    avatar: imgs.sarah,
     verified: false,
     films: 180,
     following: 77,
@@ -245,7 +249,7 @@ export const people: Person[] = [
     handle: "devon",
     name: "Devon",
     short: "Devon",
-    avatar: devonImg.url,
+    avatar: imgs.devon,
     verified: true,
     films: 132,
     following: 45,
@@ -258,7 +262,7 @@ export const people: Person[] = [
     handle: "kathryn",
     name: "Kathryn",
     short: "Kathryn",
-    avatar: kathrynImg.url,
+    avatar: imgs.kathryn,
     verified: false,
     films: 311,
     following: 120,
