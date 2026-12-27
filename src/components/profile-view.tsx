@@ -1,104 +1,155 @@
-import { Link } from "@tanstack/react-router";
-import { ChevronRight, EllipsisVertical, Search, Star } from "lucide-react";
+import { Camera, EllipsisVertical } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import { PostCard } from "@/components/post-card";
-import { Avatar, BackButton, PosterTile, Screen, Verified, tabClass } from "@/components/reelmark";
+import { BackButton, Screen, Verified } from "@/components/reelmark";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { coverImage, movieById, reviews, type Person } from "@/lib/data";
+import { AI_VIDEOS, coverImage, videoById, type Person } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  ["post", "Post"],
-  ["watched", "Watched"],
-  ["watchlist", "Watchlist"],
-  ["reviews", "Reviews"],
+  ["videos", "Videos"],
+  ["liked", "Liked"],
 ] as const;
 
-const tone = { primary: "bg-primary", verified: "bg-verified", star: "bg-star" } as const;
+function VideoGrid({ ids, fallback }: { ids: string[]; fallback: string[] }) {
+  const list = (ids.length > 0 ? ids : fallback).flatMap((id) => videoById(id) ?? []);
+  if (list.length === 0) {
+    return <p className="py-16 text-center text-[14px] text-zinc-500">Nothing here yet.</p>;
+  }
+  return (
+    <div className="grid grid-cols-3 gap-1">
+      {list.map((video) => (
+        <div key={video.id} className="relative overflow-hidden">
+          <img src={video.thumb} alt={video.title} loading="lazy" className="aspect-video w-full object-cover" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function ProfileView({ person, tab: rawTab, self = false }: { person: Person; tab: string | undefined; self?: boolean }) {
   const store = useStore();
-  const tab = TABS.some(([key]) => key === rawTab) ? rawTab : "watched";
+  const [tabPick, setTabPick] = useState<"videos" | "liked" | null>(null);
+  const tab = tabPick ?? (rawTab === "liked" ? "liked" : "videos");
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(store.profileName ?? person.name);
+  const [username, setUsername] = useState(store.profileHandle ?? person.handle);
+  const [bio, setBio] = useState(store.profileBio ?? store.bio ?? "");
+
+  const displayName = self ? store.profileName ?? person.name : person.name;
+  const displayHandle = self ? store.profileHandle ?? person.handle : person.handle;
+  const displayBio = self ? store.profileBio ?? store.bio : person.bio ?? "";
+  const displayAvatar = self ? store.profileAvatar ?? person.avatar : person.avatar;
+  const displayCover = self ? store.profileCover ?? coverImage : coverImage;
+
   const isFollowing = store.following.includes(person.handle);
-  const ids = (list: string[]) => list.flatMap((id) => movieById(id) ?? []);
-  const watched = ids(self ? store.watched : person.watched);
-  const watchlist = ids(self ? store.myList : person.watchlist);
-  const posts = store.posts.filter((p) => p.user === person.handle);
-  const theirReviews = reviews.filter((r) => r.user === person.handle);
 
-  const tabLink = (key: string, label: string, className: string, children?: React.ReactNode) =>
-    self ? (
-      <Link key={key} to="/account" search={{ tab: key }} replace resetScroll={false} className={className} aria-label={label}>
-        {children ?? label}
-      </Link>
-    ) : (
-      <Link
-        key={key}
-        to="/profile/$handle"
-        params={{ handle: person.handle }}
-        search={{ tab: key }}
-        replace
-        resetScroll={false}
-        className={className}
-        aria-label={label}
-      >
-        {children ?? label}
-      </Link>
-    );
+  const openEdit = () => {
+    setName(store.profileName ?? person.name);
+    setUsername(store.profileHandle ?? person.handle);
+    setBio(store.profileBio ?? store.bio ?? "");
+    setEditing(true);
+  };
 
-  const grid = (films: typeof watched, empty: string) =>
-    films.length > 0 ? (
-      <div className="grid grid-cols-3 gap-x-3 gap-y-5 rounded-lg border border-border bg-card p-3">
-        {films.map((movie) => (
-          <PosterTile key={movie.id} movie={movie} />
-        ))}
-      </div>
-    ) : (
-      <p className="rounded-lg border border-border bg-card p-5 text-center text-[14px] text-muted-foreground">{empty}</p>
-    );
+  const saveProfile = () => {
+    store.updateProfile({
+      name,
+      handle: username,
+      bio,
+      avatar: store.profileAvatar ?? person.avatar,
+      cover: store.profileCover ?? coverImage,
+    });
+    setEditing(false);
+    toast("Profile updated");
+  };
+
+  const likedIds = store.liked.filter((id) => videoById(id));
 
   return (
     <Screen nav={self}>
       <div className="relative">
-        <img src={coverImage} alt="" fetchPriority="high" className="h-[170px] w-full object-cover" />
+        <img src={displayCover} alt="" fetchPriority="high" className="h-40 w-full object-cover" />
         <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-5">
-          <BackButton />
-          <div className="flex items-center">
-            <Link to="/search" aria-label="Search" className="flex size-10 items-center justify-center">
-              <Search className="size-6" />
-            </Link>
-            <DropdownMenu>
-              <DropdownMenuTrigger aria-label="More options" className="flex size-10 items-center justify-center">
-                <EllipsisVertical className="size-6" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => toast("Profile link copied")}>Copy profile link</DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/">Back to Home</Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          {self ? <span /> : <BackButton className="text-white" />}
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label="More options" className="flex size-10 items-center justify-center text-white">
+              <EllipsisVertical className="size-6" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {self ? (
+                <>
+                  <DropdownMenuItem onSelect={openEdit}>Edit Profile</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => toast("Profile link copied")}>Copy profile link</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => toast("Profile shared")}>Share profile</DropdownMenuItem>
+                </>
+              ) : (
+                <>
+                  <DropdownMenuItem onSelect={() => toast("Profile link copied")}>Copy profile link</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => toast("Report submitted")}>Report</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => toast(`${person.short} blocked`)}>Block</DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
-      <div className="px-5">
-        <div className="-mt-7 flex items-end justify-between">
-          <span className="relative rounded-full bg-background p-0.5">
-            <Avatar person={person} size={58} ring />
-          </span>
-          <div className="flex gap-2 pb-1">
+      <div className="px-4">
+        <div className="-mt-10 flex flex-col items-center">
+          {displayAvatar ? (
+            <img src={displayAvatar} alt={person.name} className="size-20 rounded-full border-2 border-white object-cover" />
+          ) : (
+            <span className="flex size-20 items-center justify-center rounded-full border-2 border-white bg-zinc-800 text-xl font-semibold text-white">
+              {person.name.split(" ").map((w) => w[0] ?? "").join("").slice(0, 2)}
+            </span>
+          )}
+          <h1 className="mt-2 flex items-center gap-1.5 text-[18px] font-bold text-white">
+            {displayName}
+            {person.verified ? <Verified /> : null}
+          </h1>
+          <p className="text-[13px] text-zinc-400">@{displayHandle}</p>
+          {displayBio ? <p className="mt-1 px-8 text-center text-[13px] text-zinc-300">{displayBio}</p> : null}
+
+          <p className="mt-4 flex items-center gap-6">
+            <span className="flex flex-col items-center">
+              <b className="text-[16px] font-bold text-white">{person.films}</b>
+              <span className="text-[11px] text-zinc-400">Videos</span>
+            </span>
+            <span className="flex flex-col items-center">
+              <b className="text-[16px] font-bold text-white">{person.following}</b>
+              <span className="text-[11px] text-zinc-400">Following</span>
+            </span>
+            <span className="flex flex-col items-center">
+              <b className="text-[16px] font-bold text-white">{person.followers + (isFollowing ? 1 : 0)}</b>
+              <span className="text-[11px] text-zinc-400">Followers</span>
+            </span>
+          </p>
+
+          <div className="mt-4 flex items-center justify-center gap-3">
             {self ? (
-              <Link to="/post" className="rounded-md bg-primary px-5 py-2 text-[15px] font-medium text-primary-foreground">
-                New Post
-              </Link>
+              <>
+                <button
+                  type="button"
+                  onClick={openEdit}
+                  className="rounded-full border border-zinc-600 px-8 py-2 text-[14px] font-medium text-white"
+                >
+                  Edit Profile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toast("Upload flow opens here")}
+                  className="rounded-full bg-red-600 px-6 py-2 text-[14px] font-medium text-white"
+                >
+                  New Post
+                </button>
+              </>
             ) : (
               <>
                 <button
@@ -106,8 +157,10 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
                   aria-pressed={isFollowing}
                   onClick={() => store.toggleFollow(person.handle)}
                   className={cn(
-                    "rounded-md px-5 py-2 text-[15px] font-medium",
-                    isFollowing ? "border border-border bg-secondary" : "bg-primary text-primary-foreground",
+                    "rounded-full px-8 py-2 text-[14px] font-medium",
+                    isFollowing
+                      ? "border border-zinc-600 bg-transparent text-white"
+                      : "bg-red-600 text-white",
                   )}
                 >
                   {isFollowing ? "Following" : "Follow"}
@@ -115,7 +168,7 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
                 <button
                   type="button"
                   onClick={() => toast(`Message to ${person.short}`, { description: "Messaging isn't available yet." })}
-                  className="rounded-md border border-border bg-secondary px-4 py-2 text-[15px] font-medium"
+                  className="rounded-full border border-zinc-600 px-6 py-2 text-[14px] font-medium text-white"
                 >
                   Message
                 </button>
@@ -124,90 +177,115 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
           </div>
         </div>
 
-        <h1 className="mt-2 flex items-center gap-1.5 text-[20px] font-medium">
-          {person.name}
-          {person.verified ? <Verified /> : null}
-        </h1>
-        <p className="text-[13px] text-muted-foreground">@{person.handle}</p>
-
-        <p className="mt-5 flex flex-wrap items-center gap-x-3 text-[16px] text-muted-foreground">
-          <span><b className="font-semibold text-foreground">{person.films}</b> Films</span>
-          <span className="h-4 w-px bg-border" />
-          <span><b className="font-semibold text-foreground">{person.following}</b> Following</span>
-          <span className="h-4 w-px bg-border" />
-          <span>
-            <b className="font-semibold text-foreground">{person.followers + (isFollowing ? 1 : 0)}</b> Follower
-          </span>
-        </p>
-
-        <nav aria-label="Profile sections" className="no-scrollbar -mx-5 mt-6 flex gap-8 overflow-x-auto border-b border-border px-5">
-          {TABS.map(([key, label]) => tabLink(key, label, tabClass(tab === key)))}
+        <nav aria-label="Profile sections" className="mt-6 flex border-b border-zinc-800">
+          {TABS.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={tab === key}
+              onClick={() => setTabPick(key === "liked" ? "liked" : "videos")}
+              data-active={tab === key}
+              className={cn(
+                "flex-1 pb-2.5 text-center text-[15px]",
+                tab === key
+                  ? "border-b-2 border-white font-semibold text-white"
+                  : "border-b-2 border-transparent text-zinc-400",
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </nav>
 
-        <div className="space-y-4 py-6">
-          {tab === "post" ? (
-            posts.length > 0 ? (
-              posts.map((post) => <PostCard key={post.id} post={post} />)
-            ) : (
-              <p className="rounded-lg border border-border bg-card p-5 text-center text-[14px] text-muted-foreground">No posts yet.</p>
-            )
-          ) : tab === "watchlist" ? (
-            grid(watchlist, "This watchlist is empty.")
-          ) : tab === "reviews" ? (
-            theirReviews.length > 0 ? (
-              theirReviews.map((review) => {
-                const movie = movieById(review.movieId);
-                if (!movie) return null;
-                return (
-                  <Link
-                    key={review.movieId}
-                    to="/movie/$id"
-                    params={{ id: movie.id }}
-                    search={{ section: "reviews" }}
-                    className="flex gap-3 rounded-lg border border-border bg-card p-3"
-                  >
-                    <img src={movie.poster} alt="" loading="lazy" className="aspect-2/3 w-16 shrink-0 rounded-sm object-cover" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[15px] font-medium">{movie.title} ({movie.year})</span>
-                      <span className="mt-1 flex gap-0.5" aria-label={`${review.stars} out of 5`}>
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <Star key={n} className={cn("size-3.5", n <= review.stars ? "fill-star text-star" : "text-muted-foreground")} />
-                        ))}
-                      </span>
-                      <span className="mt-2 block text-[14px] leading-[1.45]">{review.text}</span>
-                    </span>
-                  </Link>
-                );
-              })
-            ) : (
-              <p className="rounded-lg border border-border bg-card p-5 text-center text-[14px] text-muted-foreground">No reviews yet.</p>
-            )
+        <div className="pt-2 pb-6">
+          {tab === "videos" ? (
+            <VideoGrid ids={AI_VIDEOS.slice(0, 6).map((v) => v.id)} fallback={["v2", "v4", "v7"]} />
           ) : (
-            <>
-              <div className="flex items-center justify-between">
-                <h2 className="text-[17px] font-medium">Taste Profile</h2>
-                {tabLink("reviews", "See reviews", "flex size-8 items-center justify-end", <ChevronRight className="size-6" />)}
-              </div>
-              <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-card p-3">
-                {person.taste.map((t) => (
-                  <div key={t.label} className="rounded-md border border-border bg-surface/50 p-3">
-                    <p className="truncate text-[14px]">{t.emoji} {t.label}</p>
-                    <p className="mt-3 text-[12px]">{t.pct}%</p>
-                    <div className="mt-1.5 h-1 rounded-full bg-secondary">
-                      <div className={cn("h-full rounded-full", tone[t.tone])} style={{ width: `${t.pct}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center justify-between pt-2">
-                <h2 className="text-[17px] font-medium">Recently Watched</h2>
-                {tabLink("watchlist", "See watchlist", "flex size-8 items-center justify-end", <ChevronRight className="size-6" />)}
-              </div>
-              {grid(watched, "Nothing watched yet.")}
-            </>
+            <VideoGrid ids={likedIds} fallback={["v2", "v4", "v7"]} />
           )}
         </div>
       </div>
+
+      {editing && self ? (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black">
+          <header className="flex items-center justify-between px-4 pt-6 pb-4">
+            <button type="button" onClick={() => setEditing(false)} className="text-[15px] text-white">
+              Cancel
+            </button>
+            <h2 className="text-[16px] font-semibold text-white">Edit profile</h2>
+            <button type="button" onClick={saveProfile} className="text-[15px] font-semibold text-red-500">
+              Save
+            </button>
+          </header>
+
+          <div className="relative">
+            <img src={displayCover} alt="" className="h-32 w-full object-cover" />
+            <button
+              type="button"
+              aria-label="Change cover photo"
+              onClick={() => toast("Cover changes aren't available yet.")}
+              className="absolute inset-0 flex items-center justify-center bg-black/40"
+            >
+              <Camera className="size-7 text-white" />
+            </button>
+          </div>
+
+          <div className="flex justify-center">
+            <div className="relative -mt-8">
+              {displayAvatar ? (
+                <img src={displayAvatar} alt="" className="size-20 rounded-full border-2 border-white object-cover" />
+              ) : (
+                <span className="flex size-20 items-center justify-center rounded-full border-2 border-white bg-zinc-800 text-xl font-semibold text-white">
+                  {person.name.split(" ").map((w) => w[0] ?? "").join("").slice(0, 2)}
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label="Change avatar"
+                onClick={() => toast("Avatar changes aren't available yet.")}
+                className="absolute -bottom-1 left-1/2 flex size-7 -translate-x-1/2 items-center justify-center rounded-full bg-zinc-800 text-white"
+              >
+                <Camera className="size-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-5 px-5">
+            <label className="block border-b border-zinc-800 pb-2">
+              <span className="text-[12px] text-zinc-400">Name</span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-1 w-full bg-transparent text-[15px] text-white outline-hidden placeholder:text-zinc-500"
+                placeholder="Name"
+              />
+            </label>
+            <label className="block border-b border-zinc-800 pb-2">
+              <span className="text-[12px] text-zinc-400">Username</span>
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="mt-1 w-full bg-transparent text-[15px] text-white outline-hidden placeholder:text-zinc-500"
+                placeholder="Username"
+              />
+            </label>
+            <label className="block border-b border-zinc-800 pb-2">
+              <span className="flex items-center justify-between">
+                <span className="text-[12px] text-zinc-400">Bio</span>
+                <span className="text-[11px] text-zinc-500">{bio.length}/80</span>
+              </span>
+              <textarea
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                maxLength={80}
+                rows={3}
+                placeholder="Bio"
+                className="mt-1 w-full resize-none bg-transparent text-[15px] text-white outline-hidden placeholder:text-zinc-500"
+              />
+            </label>
+          </div>
+        </div>
+      ) : null}
     </Screen>
   );
 }

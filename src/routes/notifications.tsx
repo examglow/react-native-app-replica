@@ -31,9 +31,9 @@ function NotificationsPage() {
           const movie = notice.movieId ? movieById(notice.movieId) : undefined;
           if (!person) return null;
           return (
-            <li key={notice.id} className="flex items-center gap-3 rounded-lg border border-border bg-card p-3">
+            <li key={notice.id} className="flex items-center gap-3 border-b border-zinc-800 py-3">
               <Link to="/profile/$handle" params={{ handle: person.handle }} className="flex min-w-0 flex-1 items-center gap-3">
-                <Avatar person={person} ring />
+                <Avatar person={person} />
                 <span className="min-w-0 text-[14px]">
                   <b className="font-medium">{person.name}</b> {notice.text}
                   <span className="block text-[12.5px] text-muted-foreground">{notice.time}</span>

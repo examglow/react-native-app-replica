@@ -5,6 +5,8 @@ import { ME, feed, type Post } from "./data";
 const toggled = (list: string[], id: string) =>
   list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 
+type ProfileFields = { name?: string; handle?: string; bio?: string; avatar?: string; cover?: string };
+
 type Store = {
   myList: string[];
   watched: string[];
@@ -15,6 +17,13 @@ type Store = {
   following: string[];
   posts: Post[];
   unread: number;
+  bio: string;
+  watchHistory: string[];
+  profileName?: string;
+  profileHandle?: string;
+  profileBio?: string;
+  profileAvatar?: string;
+  profileCover?: string;
   toggleMyList: (id: string) => void;
   toggleWatched: (id: string) => void;
   rate: (id: string, stars: number) => void;
@@ -24,6 +33,7 @@ type Store = {
   toggleFollow: (handle: string) => void;
   addPost: (movieId: string, kind: Post["kind"], note: string) => void;
   clearUnread: () => void;
+  updateProfile: (fields: ProfileFields) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -39,6 +49,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [following, setFollowing] = useState<string[]>(["devon", "sarah"]);
   const [posts, setPosts] = useState<Post[]>(feed);
   const [unread, setUnread] = useState(24);
+  const [bio, setBio] = useState("");
+  const [watchHistory] = useState<string[]>(["v1", "v3", "v6"]);
+  const [profileName, setProfileName] = useState<string | undefined>(undefined);
+  const [profileHandle, setProfileHandle] = useState<string | undefined>(undefined);
+  const [profileBio, setProfileBio] = useState<string | undefined>(undefined);
+  const [profileAvatar, setProfileAvatar] = useState<string | undefined>(undefined);
+  const [profileCover, setProfileCover] = useState<string | undefined>(undefined);
 
   const value = useMemo<Store>(
     () => ({
@@ -51,6 +68,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       following,
       posts,
       unread,
+      bio,
+      watchHistory,
+      profileName,
+      profileHandle,
+      profileBio,
+      profileAvatar,
+      profileCover,
       toggleMyList: (id) => setMyList((l) => toggled(l, id)),
       toggleWatched: (id) => setWatched((l) => toggled(l, id)),
       rate: (id, stars) => setRatings((r) => ({ ...r, [id]: stars })),
@@ -79,8 +103,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         else setMyList((l) => (l.includes(movieId) ? l : [...l, movieId]));
       },
       clearUnread: () => setUnread(0),
+      updateProfile: (fields) => {
+        if (fields.name !== undefined) setProfileName(fields.name);
+        if (fields.handle !== undefined) setProfileHandle(fields.handle);
+        if (fields.bio !== undefined) {
+          setProfileBio(fields.bio);
+          setBio(fields.bio);
+        }
+        if (fields.avatar !== undefined) setProfileAvatar(fields.avatar);
+        if (fields.cover !== undefined) setProfileCover(fields.cover);
+      },
     }),
-    [myList, watched, ratings, liked, saved, shared, following, posts, unread],
+    [myList, watched, ratings, liked, saved, shared, following, posts, unread, bio, watchHistory, profileName, profileHandle, profileBio, profileAvatar, profileCover],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
