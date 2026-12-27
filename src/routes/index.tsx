@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Bookmark, Heart, MessageCircle, Music, Plus, Share2 } from "lucide-react";
+
 import { useState } from "react";
 
 import { BottomNav } from "@/components/reelmark";
@@ -107,11 +108,6 @@ function Home() {
   return (
     <div className="relative h-screen overflow-hidden bg-black">
       <div className="relative mx-auto h-screen w-full max-w-[430px] overflow-hidden">
-        {/* AIVid logo */}
-        <span className="fixed top-4 left-1/2 z-50 -translate-x-1/2 text-[20px] font-extrabold text-white select-none tracking-tight">
-          AIVid
-        </span>
-
         {/* Snap feed */}
         <div className="h-screen snap-y snap-mandatory overflow-y-scroll">
           {AI_VIDEOS.map((video) => (

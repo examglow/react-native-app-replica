@@ -1,103 +1,103 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Search as SearchIcon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
-import { Avatar, BackButton, Screen, Stars, Verified } from "@/components/reelmark";
-import { friends, movies } from "@/lib/data";
+import { BackButton } from "@/components/reelmark";
+import { friends } from "@/lib/data";
 
 export const Route = createFileRoute("/search")({
-  validateSearch: (search: Record<string, unknown>): { q?: string } =>
-    typeof search["q"] === "string" && search["q"] ? { q: search["q"] } : {},
   head: () => ({
     meta: [
-      { title: "Search — Reelmark" },
-      { name: "description", content: "Search Reelmark for films, shows and people to follow." },
-      { property: "og:title", content: "Search — Reelmark" },
-      { property: "og:description", content: "Search Reelmark for films, shows and people to follow." },
+      { title: "Discover — AIVid" },
+      { name: "description", content: "Browse AI video categories and popular creators." },
+      { property: "og:title", content: "Discover — AIVid" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: SearchPage,
+  component: DiscoverPage,
 });
 
-function SearchPage() {
-  const { q = "" } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const term = q.trim().toLowerCase();
-  const films = movies.filter((m) => `${m.title} ${m.genres.join(" ")}`.toLowerCase().includes(term));
-  const folks = friends.filter((p) => `${p.name} ${p.handle}`.toLowerCase().includes(term));
+const CATEGORIES = [
+  { label: "Trending", color: "from-red-600", img: "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=400&q=70" },
+  { label: "Art & Design", color: "from-purple-600", img: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&q=70" },
+  { label: "Music", color: "from-blue-600", img: "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=400&q=70" },
+  { label: "Science", color: "from-green-600", img: "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=400&q=70" },
+  { label: "Gaming", color: "from-orange-600", img: "https://images.unsplash.com/photo-1529699211952-734e80c4d42b?w=400&q=70" },
+  { label: "Tech", color: "from-cyan-600", img: "https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=400&q=70" },
+  { label: "Animals", color: "from-yellow-600", img: "https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?w=400&q=70" },
+  { label: "Space", color: "from-indigo-600", img: "https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?w=400&q=70" },
+];
+
+function DiscoverPage() {
+  const [query, setQuery] = useState("");
 
   return (
-    <Screen>
-      <header className="flex items-center gap-1 px-3 pt-5 pb-4">
-        <BackButton />
-        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-card px-3">
-          <SearchIcon className="size-5 shrink-0 text-muted-foreground" />
-          <input
-            autoFocus
-            type="search"
-            aria-label="Search films and people"
-            placeholder="Search films and people"
-            value={q}
-            onChange={(e) => navigate({ to: ".", search: e.target.value ? { q: e.target.value } : {}, replace: true })}
-            className="min-w-0 flex-1 bg-transparent text-[15px] outline-hidden placeholder:text-muted-foreground"
-          />
-        </label>
+    <div className="min-h-screen bg-black pb-28">
+      {/* Header */}
+      <header className="flex items-center justify-between px-4 pt-10 pb-4">
+        <BackButton className="text-white" />
+        <h1 className="text-[18px] font-bold text-white">Discover</h1>
+        <span />
       </header>
 
-      <div className="space-y-6 px-5 pb-10">
-        {folks.length > 0 ? (
-          <section>
-            <h2 className="mb-3 text-[15px] font-medium text-muted-foreground">People</h2>
-            <ul className="space-y-2">
-              {folks.map((person) => (
-                <li key={person.handle}>
-                  <Link
-                    to="/profile/$handle"
-                    params={{ handle: person.handle }}
-                    className="flex items-center gap-3 rounded-lg border border-border bg-card p-3"
-                  >
-                    <Avatar person={person} ring />
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-1.5 text-[15px] font-medium">
-                        <span className="truncate">{person.name}</span>
-                        {person.verified ? <Verified /> : null}
-                      </span>
-                      <span className="block text-[13px] text-muted-foreground">@{person.handle}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {films.length > 0 ? (
-          <section>
-            <h2 className="mb-3 text-[15px] font-medium text-muted-foreground">Films</h2>
-            <ul className="space-y-2">
-              {films.map((movie) => (
-                <li key={movie.id}>
-                  <Link
-                    to="/movie/$id"
-                    params={{ id: movie.id }}
-                    className="flex items-center gap-3 rounded-lg border border-border bg-card p-3"
-                  >
-                    <img src={movie.poster} alt="" loading="lazy" className="aspect-2/3 w-12 shrink-0 rounded-sm object-cover" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium">{movie.title} ({movie.year})</span>
-                      <span className="block truncate text-[13px] text-muted-foreground">{movie.genres.join(" • ")}</span>
-                    </span>
-                    <Stars value={movie.rating} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {films.length === 0 && folks.length === 0 ? (
-          <p className="pt-10 text-center text-[15px] text-muted-foreground">No results for “{q}”.</p>
-        ) : null}
+      {/* Search bar */}
+      <div className="px-4 pb-6">
+        <label className="flex items-center gap-2 rounded-full bg-zinc-900 px-4 py-3">
+          <SearchIcon className="size-5 shrink-0 text-zinc-500" />
+          <input
+            type="search"
+            aria-label="Search AI videos and creators"
+            placeholder="Search AI videos, creators..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-zinc-500"
+          />
+        </label>
       </div>
-    </Screen>
+
+      {/* Category grid */}
+      <div className="grid grid-cols-2 gap-3 px-4">
+        {CATEGORIES.map(({ label, img }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => toast(`Opening ${label} category`)}
+            className="aspect-[4/3] relative overflow-hidden rounded-2xl"
+          >
+            <img src={img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+            <span className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+            <span className="absolute bottom-0 left-0 px-3 pb-3 text-[15px] font-bold text-white">
+              {label}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Popular creators */}
+      <section className="pt-8">
+        <h2 className="px-4 pb-3 text-[16px] font-bold text-white">Popular Creators</h2>
+        <div className="no-scrollbar flex gap-5 overflow-x-auto px-4">
+          {friends.map((person) => (
+            <div key={person.handle} className="flex w-16 shrink-0 flex-col items-center gap-2">
+              {person.avatar ? (
+                <img
+                  src={person.avatar}
+                  alt={person.name}
+                  loading="lazy"
+                  className="size-14 rounded-full object-cover"
+                />
+              ) : (
+                <span className="flex size-14 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-white">
+                  {person.name.split(" ").map((w) => w[0] ?? "").join("").slice(0, 2)}
+                </span>
+              )}
+              <span className="truncate text-[12px] text-white">@{person.handle}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }

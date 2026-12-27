@@ -1,16 +1,18 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
+  Bookmark,
   ChevronDown,
-  ChevronRight,
   Eye,
   Film,
   Hash,
+  Heart,
   Image,
   MessageCircle,
   RefreshCw,
   ScanSearch,
   Shield,
   Smartphone,
+  Share2,
   Users,
   Video,
   X,
@@ -18,7 +20,6 @@ import {
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { BackButton } from "@/components/reelmark";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/post")({
@@ -32,22 +33,6 @@ export const Route = createFileRoute("/post")({
   }),
   component: PostPage,
 });
-
-// ── Fake gallery images (Unsplash) ──────────────────────────────────────────
-const GALLERY = [
-  "https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?w=300&q=70",
-  "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=300&q=70",
-  "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=300&q=70",
-  "https://images.unsplash.com/photo-1529699211952-734e80c4d42b?w=300&q=70",
-  "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=300&q=70",
-  "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=300&q=70",
-  "https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=300&q=70",
-  "https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?w=300&q=70",
-  "https://images.unsplash.com/photo-1534447677768-be436bb09401?w=300&q=70",
-  "https://images.unsplash.com/photo-1612036782180-6f0b6cd846fe?w=300&q=70",
-  "https://images.unsplash.com/photo-1614729374746-01d5c9c4f9b9?w=300&q=70",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&q=70",
-];
 
 // ── Reusable toggle ──────────────────────────────────────────────────────────
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
@@ -96,30 +81,103 @@ function SettingRow({
   );
 }
 
-// ── Preview overlay ──────────────────────────────────────────────────────────
-function PreviewOverlay({
+// ── TikTok-style full-screen preview overlay ─────────────────────────────────
+function PostPreview({
   media,
+  isVideo,
   caption,
+  tags,
   onClose,
 }: {
   media: string[];
+  isVideo: boolean;
   caption: string;
+  tags: string[];
   onClose: () => void;
 }) {
+  const [likedLocal, setLikedLocal] = useState(false);
+  const [savedLocal, setSavedLocal] = useState(false);
+  const primary = media[0];
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black">
+      {/* Top bar */}
       <div className="flex items-center justify-between px-4 pt-8 pb-4">
-        <button type="button" onClick={onClose}>
+        <button type="button" aria-label="Close preview" onClick={onClose}>
           <X className="size-6 text-white" />
         </button>
         <span className="text-[16px] font-semibold text-white">Preview</span>
-        <span />
+        <span className="size-6" />
       </div>
-      <div className="flex-1 overflow-hidden">
-        <img src={media[0]} alt="preview" className="h-full w-full object-cover" />
-      </div>
-      <div className="bg-gradient-to-t from-black to-transparent p-5">
-        <p className="text-[14px] text-white">{caption || "No caption yet…"}</p>
+
+      {/* Media */}
+      <div className="relative flex-1 overflow-hidden">
+        {isVideo && primary ? (
+          <video
+            src={primary}
+            autoPlay
+            muted
+            loop
+            playsInline
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : primary ? (
+          <img src={primary} alt="preview" className="absolute inset-0 h-full w-full object-cover" />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+
+        {/* Multi-image strip indicator */}
+        {media.length > 1 ? (
+          <div className="absolute top-2 left-1/2 flex -translate-x-1/2 gap-1.5">
+            {media.map((_, i) => (
+              <span key={i} className={cn("h-1.5 w-1.5 rounded-full", i === 0 ? "bg-white" : "bg-white/40")} />
+            ))}
+          </div>
+        ) : null}
+
+        {/* Bottom-left info */}
+        <div className="absolute bottom-6 left-4 right-20 pointer-events-none">
+          <div className="flex items-center gap-2">
+            <img src="https://i.pravatar.cc/40?img=12" alt="" className="size-8 rounded-full object-cover" />
+            <span className="text-[14px] font-bold text-white">@you</span>
+          </div>
+          {caption ? <p className="mt-1.5 text-[14px] text-white">{caption}</p> : null}
+          {tags.length > 0 ? (
+            <p className="mt-1 text-[13px] font-medium text-white/90">
+              {tags.map((t) => `#${t}`).join(" ")}
+            </p>
+          ) : null}
+        </div>
+
+        {/* Right action column */}
+        <div className="absolute right-3 bottom-6 flex flex-col items-center gap-5">
+          <button
+            type="button"
+            aria-label={likedLocal ? "Unlike" : "Like"}
+            aria-pressed={likedLocal}
+            onClick={() => setLikedLocal((v) => !v)}
+            className="flex flex-col items-center gap-1"
+          >
+            <Heart className={cn("size-7", likedLocal ? "fill-red-500 text-red-500" : "text-white")} />
+            <span className="text-[11px] text-white">0 Likes</span>
+          </button>
+          <button type="button" aria-label="Comments" className="flex flex-col items-center gap-1">
+            <MessageCircle className="size-7 text-white" />
+            <span className="text-[11px] text-white">0 Comments</span>
+          </button>
+          <button
+            type="button"
+            aria-label={savedLocal ? "Unsave" : "Save"}
+            aria-pressed={savedLocal}
+            onClick={() => setSavedLocal((v) => !v)}
+            className="flex flex-col items-center gap-1"
+          >
+            <Bookmark className={cn("size-7", savedLocal ? "fill-yellow-400 text-yellow-400" : "text-white")} />
+          </button>
+          <button type="button" aria-label="Share" className="flex flex-col items-center gap-1">
+            <Share2 className="size-7 text-white" />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -167,6 +225,54 @@ function WhoCanViewSheet({
   );
 }
 
+// ── Shared tag input block ────────────────────────────────────────────────────
+function TagInput({
+  tags,
+  setTags,
+}: {
+  tags: string[];
+  setTags: React.Dispatch<React.SetStateAction<string[]>>;
+}) {
+  const [tagInput, setTagInput] = useState("");
+
+  const addTag = () => {
+    const t = tagInput.trim().replace(/^#+/, "");
+    if (t && tags.length < 6 && !tags.includes(t)) setTags((p) => [...p, t]);
+    setTagInput("");
+  };
+
+  return (
+    <div className="border-b border-zinc-800 py-3">
+      <div className="flex flex-wrap gap-2 mb-2">
+        {tags.map((t) => (
+          <span
+            key={t}
+            className="flex items-center gap-1 rounded-full bg-zinc-800 px-3 py-1 text-[13px] text-white"
+          >
+            #{t}
+            <button type="button" onClick={() => setTags((p) => p.filter((x) => x !== t))}>
+              <X className="size-3 text-zinc-400" />
+            </button>
+          </span>
+        ))}
+      </div>
+      {tags.length < 6 && (
+        <div className="flex items-center gap-2">
+          <Hash className="size-4 text-zinc-500" />
+          <input
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); addTag(); } }}
+            onBlur={addTag}
+            placeholder="Add hashtag"
+            className="flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-zinc-500"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Picture-post form ────────────────────────────────────────────────────────
 function PictureForm({
   selected,
@@ -178,21 +284,12 @@ function PictureForm({
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [tagInput, setTagInput] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("Everyone");
   const [showSheet, setShowSheet] = useState(false);
   const [allowComments, setAllowComments] = useState(true);
   const [allowReuse, setAllowReuse] = useState(true);
   const [allowVisualSearch, setAllowVisualSearch] = useState(true);
   const [showPreview, setShowPreview] = useState(false);
-
-  const addTag = () => {
-    const t = tagInput.trim().replace(/^#+/, "");
-    if (t && tags.length < 6 && !tags.includes(t)) {
-      setTags((p) => [...p, t]);
-    }
-    setTagInput("");
-  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,7 +300,13 @@ function PictureForm({
   return (
     <>
       {showPreview && (
-        <PreviewOverlay media={selected} caption={caption} onClose={() => setShowPreview(false)} />
+        <PostPreview
+          media={selected}
+          isVideo={false}
+          caption={caption}
+          tags={tags}
+          onClose={() => setShowPreview(false)}
+        />
       )}
       {showSheet && (
         <WhoCanViewSheet value={visibility} onChange={setVisibility} onClose={() => setShowSheet(false)} />
@@ -240,34 +343,7 @@ function PictureForm({
           />
 
           {/* Hashtags */}
-          <div className="border-b border-zinc-800 py-3">
-            <div className="flex flex-wrap gap-2 mb-2">
-              {tags.map((t) => (
-                <span
-                  key={t}
-                  className="flex items-center gap-1 rounded-full bg-zinc-800 px-3 py-1 text-[13px] text-white"
-                >
-                  #{t}
-                  <button type="button" onClick={() => setTags((p) => p.filter((x) => x !== t))}>
-                    <X className="size-3 text-zinc-400" />
-                  </button>
-                </span>
-              ))}
-            </div>
-            {tags.length < 6 && (
-              <div className="flex items-center gap-2">
-                <Hash className="size-4 text-zinc-500" />
-                <input
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); addTag(); } }}
-                  onBlur={addTag}
-                  placeholder="Add hashtag"
-                  className="flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-zinc-500"
-                />
-              </div>
-            )}
-          </div>
+          <TagInput tags={tags} setTags={setTags} />
 
           {/* Who can view */}
           <SettingRow
@@ -325,7 +401,6 @@ function VideoForm({
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [tagInput, setTagInput] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("Everyone");
   const [showSheet, setShowSheet] = useState(false);
   const [allowComments, setAllowComments] = useState(true);
@@ -334,12 +409,7 @@ function VideoForm({
   const [highQuality, setHighQuality] = useState(true);
   const [saveToDevice, setSaveToDevice] = useState(false);
   const [audienceControl, setAudienceControl] = useState(false);
-
-  const addTag = () => {
-    const t = tagInput.trim().replace(/^#+/, "");
-    if (t && tags.length < 6 && !tags.includes(t)) setTags((p) => [...p, t]);
-    setTagInput("");
-  };
+  const [showPreview, setShowPreview] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -349,6 +419,15 @@ function VideoForm({
 
   return (
     <>
+      {showPreview && (
+        <PostPreview
+          media={[cover]}
+          isVideo
+          caption={caption}
+          tags={tags}
+          onClose={() => setShowPreview(false)}
+        />
+      )}
       {showSheet && (
         <WhoCanViewSheet value={visibility} onChange={setVisibility} onClose={() => setShowSheet(false)} />
       )}
@@ -360,12 +439,17 @@ function VideoForm({
             <X className="size-6 text-white" />
           </button>
           <span className="text-[16px] font-semibold text-white">New Video</span>
-          <button type="submit" className="text-[14px] font-semibold text-red-500">Post</button>
+          <span className="flex items-center gap-3">
+            <button type="button" onClick={() => setShowPreview(true)} className="text-[14px] font-semibold text-red-500">
+              Preview
+            </button>
+            <button type="submit" className="text-[14px] font-semibold text-red-500">Post</button>
+          </span>
         </div>
 
         {/* Cover / edit cover */}
         <div className="relative mx-4 mb-4 aspect-video overflow-hidden rounded-xl">
-          <img src={cover} alt="cover" className="size-full object-cover" />
+          <video src={cover} muted playsInline loop className="size-full object-cover" />
           <button
             type="button"
             onClick={() => toast("Cover editing coming soon")}
@@ -388,31 +472,7 @@ function VideoForm({
           />
 
           {/* Hashtags */}
-          <div className="border-b border-zinc-800 py-3">
-            <div className="flex flex-wrap gap-2 mb-2">
-              {tags.map((t) => (
-                <span key={t} className="flex items-center gap-1 rounded-full bg-zinc-800 px-3 py-1 text-[13px] text-white">
-                  #{t}
-                  <button type="button" onClick={() => setTags((p) => p.filter((x) => x !== t))}>
-                    <X className="size-3 text-zinc-400" />
-                  </button>
-                </span>
-              ))}
-            </div>
-            {tags.length < 6 && (
-              <div className="flex items-center gap-2">
-                <Hash className="size-4 text-zinc-500" />
-                <input
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); addTag(); } }}
-                  onBlur={addTag}
-                  placeholder="Add hashtag"
-                  className="flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-zinc-500"
-                />
-              </div>
-            )}
-          </div>
+          <TagInput tags={tags} setTags={setTags} />
 
           <SettingRow icon={Users} label="Who can view this post" desc="Control who sees your video"
             right={<button type="button" onClick={() => setShowSheet(true)} className="flex items-center gap-1 text-[13px] text-zinc-400">{visibility}<ChevronDown className="size-4" /></button>}
@@ -448,20 +508,29 @@ function VideoForm({
 }
 
 // ── Main PostPage ────────────────────────────────────────────────────────────
-type Step = "permission" | "gallery" | "picture-form" | "video-form";
+type Step = "permission" | "picture-form" | "video-form";
 
 function PostPage() {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>("permission");
-  const [galleryTab, setGalleryTab] = useState<"photo" | "video">("photo");
   const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]);
-  const [selectedVideo, setSelectedVideo] = useState<string>(GALLERY[0]);
+  const [selectedVideo, setSelectedVideo] = useState<string | null>(null);
 
-  const togglePhoto = (src: string) => {
-    setSelectedPhotos((prev) =>
-      prev.includes(src) ? prev.filter((x) => x !== src) : prev.length < 10 ? [...prev, src] : prev,
-    );
+  const onFilesChosen = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const urls = Array.from(files).map((f) => URL.createObjectURL(f));
+    const hasVideo = Array.from(files).some((f) => f.type.startsWith("video/"));
+    if (hasVideo) {
+      const videoUrl = urls.find((_, i) => files[i].type.startsWith("video/")) ?? urls[0];
+      setSelectedVideo(videoUrl);
+      setSelectedPhotos(urls);
+      setStep("video-form");
+    } else {
+      setSelectedPhotos(urls);
+      setSelectedVideo(null);
+      setStep("picture-form");
+    }
   };
 
   // ── Permission screen ───────────────────────────────────────────────────
@@ -470,11 +539,21 @@ function PostPage() {
       <div className="relative flex min-h-screen flex-col bg-black">
         {/* dim bg with blurred gallery preview */}
         <div className="absolute inset-0 grid grid-cols-3 gap-0.5 opacity-20 pointer-events-none">
-          {GALLERY.slice(0, 9).map((src, i) => (
+          {selectedPhotos.slice(0, 9).map((src, i) => (
             <img key={i} src={src} alt="" className="aspect-square w-full object-cover" />
           ))}
         </div>
         <div className="absolute inset-0 bg-black/70" />
+
+        {/* Hidden native file picker */}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*,video/*"
+          multiple
+          className="hidden"
+          onChange={(e) => onFilesChosen(e.target.files)}
+        />
 
         <div className="relative flex flex-col items-center justify-center flex-1 px-8 text-center">
           <div className="mb-6 flex items-center justify-center gap-4">
@@ -492,7 +571,7 @@ function PostPage() {
 
           <button
             type="button"
-            onClick={() => setStep("gallery")}
+            onClick={() => fileRef.current?.click()}
             className="mt-8 h-12 w-full rounded-xl bg-red-600 text-[16px] font-semibold text-white"
           >
             Allow Access
@@ -509,86 +588,12 @@ function PostPage() {
     );
   }
 
-  // ── Gallery picker ──────────────────────────────────────────────────────
-  if (step === "gallery") {
-    const canContinue = galleryTab === "photo" ? selectedPhotos.length > 0 : true;
-    return (
-      <div className="flex min-h-screen flex-col bg-black">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 pt-10 pb-3">
-          <button type="button" onClick={() => setStep("permission")}>
-            <X className="size-6 text-white" />
-          </button>
-          <div className="flex rounded-full bg-zinc-800 p-1">
-            <button
-              type="button"
-              onClick={() => setGalleryTab("photo")}
-              className={cn("flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors",
-                galleryTab === "photo" ? "bg-white text-black" : "text-zinc-400")}
-            >
-              <Image className="size-4" /> Photo
-            </button>
-            <button
-              type="button"
-              onClick={() => setGalleryTab("video")}
-              className={cn("flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors",
-                galleryTab === "video" ? "bg-white text-black" : "text-zinc-400")}
-            >
-              <Video className="size-4" /> Video
-            </button>
-          </div>
-          <button
-            type="button"
-            disabled={!canContinue}
-            onClick={() => galleryTab === "photo" ? setStep("picture-form") : setStep("video-form")}
-            className={cn("text-[14px] font-semibold", canContinue ? "text-red-500" : "text-zinc-600")}
-          >
-            Next
-          </button>
-        </div>
-
-        {/* Grid */}
-        <div className="grid grid-cols-3 gap-0.5 overflow-y-auto">
-          {GALLERY.map((src, i) => {
-            const isSelected = galleryTab === "photo"
-              ? selectedPhotos.includes(src)
-              : src === selectedVideo;
-            const selIdx = selectedPhotos.indexOf(src);
-            return (
-              <button
-                key={i}
-                type="button"
-                onClick={() => galleryTab === "photo" ? togglePhoto(src) : setSelectedVideo(src)}
-                className="relative aspect-square overflow-hidden"
-              >
-                <img src={src} alt="" className="size-full object-cover" />
-                {isSelected && (
-                  <div className="absolute inset-0 bg-red-500/20" />
-                )}
-                {galleryTab === "photo" && isSelected && (
-                  <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-red-500 text-[11px] font-bold text-white">
-                    {selIdx + 1}
-                  </span>
-                )}
-                {galleryTab === "video" && isSelected && (
-                  <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-red-500">
-                    <ChevronRight className="size-3 text-white" />
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
   // ── Picture form ────────────────────────────────────────────────────────
   if (step === "picture-form") {
     return (
       <PictureForm
         selected={selectedPhotos}
-        onBack={() => setStep("gallery")}
+        onBack={() => setStep("permission")}
       />
     );
   }
@@ -596,8 +601,8 @@ function PostPage() {
   // ── Video form ──────────────────────────────────────────────────────────
   return (
     <VideoForm
-      cover={selectedVideo}
-      onBack={() => setStep("gallery")}
+      cover={selectedVideo ?? selectedPhotos[0] ?? ""}
+      onBack={() => setStep("permission")}
     />
   );
 }

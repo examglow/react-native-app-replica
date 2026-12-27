@@ -14,6 +14,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PostRouteImport } from './routes/post'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
 import { Route as MovieIdRouteImport } from './routes/movie/$id'
 import { Route as ProfileHandleRouteImport } from './routes/profile/$handle'
@@ -43,6 +44,11 @@ const SearchRoute = SearchRouteImport.update({
   path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WatchlistRoute = WatchlistRouteImport.update({
   id: '/watchlist',
   path: '/watchlist',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/post': typeof PostRoute
   '/search': typeof SearchRoute
+  '/settings': typeof SettingsRoute
   '/watchlist': typeof WatchlistRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/post': typeof PostRoute
   '/search': typeof SearchRoute
+  '/settings': typeof SettingsRoute
   '/watchlist': typeof WatchlistRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/post': typeof PostRoute
   '/search': typeof SearchRoute
+  '/settings': typeof SettingsRoute
   '/watchlist': typeof WatchlistRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/post'
     | '/search'
+    | '/settings'
     | '/watchlist'
     | '/movie/$id'
     | '/profile/$handle'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/post'
     | '/search'
+    | '/settings'
     | '/watchlist'
     | '/movie/$id'
     | '/profile/$handle'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/post'
     | '/search'
+    | '/settings'
     | '/watchlist'
     | '/movie/$id'
     | '/profile/$handle'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   PostRoute: typeof PostRoute
   SearchRoute: typeof SearchRoute
+  SettingsRoute: typeof SettingsRoute
   WatchlistRoute: typeof WatchlistRoute
   MovieIdRoute: typeof MovieIdRoute
   ProfileHandleRoute: typeof ProfileHandleRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/watchlist': {
       id: '/watchlist'
       path: '/watchlist'
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   PostRoute: PostRoute,
   SearchRoute: SearchRoute,
+  SettingsRoute: SettingsRoute,
   WatchlistRoute: WatchlistRoute,
   MovieIdRoute: MovieIdRoute,
   ProfileHandleRoute: ProfileHandleRoute,

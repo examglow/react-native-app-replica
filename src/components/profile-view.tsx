@@ -1,6 +1,7 @@
 import { Camera, EllipsisVertical } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useNavigate } from "@tanstack/react-router";
 
 import { BackButton, Screen, Verified } from "@/components/reelmark";
 import {
@@ -12,6 +13,9 @@ import {
 import { AI_VIDEOS, coverImage, videoById, type Person } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+
+const formatCount = (n: number) =>
+  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
 
 const TABS = [
   ["videos", "Videos"],
@@ -36,6 +40,7 @@ function VideoGrid({ ids, fallback }: { ids: string[]; fallback: string[] }) {
 
 export function ProfileView({ person, tab: rawTab, self = false }: { person: Person; tab: string | undefined; self?: boolean }) {
   const store = useStore();
+  const navigate = useNavigate();
   const [tabPick, setTabPick] = useState<"videos" | "liked" | null>(null);
   const tab = tabPick ?? (rawTab === "liked" ? "liked" : "videos");
   const [editing, setEditing] = useState(false);
@@ -88,8 +93,9 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
               {self ? (
                 <>
                   <DropdownMenuItem onSelect={openEdit}>Edit Profile</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => toast("Profile link copied")}>Copy profile link</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => toast("Profile shared")}>Share profile</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => toast("Profile link copied")}>Share Profile</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => toast("Profile link copied")}>Copy Profile Link</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void navigate({ to: "/settings" })}>Settings & Privacy</DropdownMenuItem>
                 </>
               ) : (
                 <>
@@ -102,7 +108,7 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
           </DropdownMenu>
         </div>
         {/* Avatar centred on bottom edge of banner */}
-        <div className="absolute -bottom-10 left-1/2 -translate-x-1/2">
+        <div className="absolute -bottom-10 right-4">
           {displayAvatar ? (
             <img src={displayAvatar} alt={person.name} className="size-20 rounded-full border-2 border-white object-cover" />
           ) : (
@@ -123,18 +129,22 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
           <p className="text-[13px] text-zinc-400">@{displayHandle}</p>
           {displayBio ? <p className="mt-1 px-8 text-center text-[13px] text-zinc-300">{displayBio}</p> : null}
 
-          <p className="mt-4 flex items-center gap-6">
+          <p className="mt-2 flex items-center gap-6">
             <span className="flex flex-col items-center">
               <b className="text-[16px] font-bold text-white">{person.films}</b>
               <span className="text-[11px] text-zinc-400">Videos</span>
+            </span>
+            <span className="flex flex-col items-center">
+              <b className="text-[16px] font-bold text-white">{person.followers + (isFollowing ? 1 : 0)}</b>
+              <span className="text-[11px] text-zinc-400">Followers</span>
             </span>
             <span className="flex flex-col items-center">
               <b className="text-[16px] font-bold text-white">{person.following}</b>
               <span className="text-[11px] text-zinc-400">Following</span>
             </span>
             <span className="flex flex-col items-center">
-              <b className="text-[16px] font-bold text-white">{person.followers + (isFollowing ? 1 : 0)}</b>
-              <span className="text-[11px] text-zinc-400">Followers</span>
+              <b className="text-[16px] font-bold text-white">{formatCount(person.films * 847)}</b>
+              <span className="text-[11px] text-zinc-400">Likes</span>
             </span>
           </p>
 
