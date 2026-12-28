@@ -1,27 +1,50 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import { ProfileView } from "@/components/profile-view";
-import { Missing } from "@/components/reelmark";
-import { ME, personByHandle } from "@/lib/data";
+import { Missing, ProfileSkeleton } from "@/components/reelmark";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/account")({
   validateSearch: (search: Record<string, unknown>): { tab?: string } =>
     typeof search["tab"] === "string" ? { tab: search["tab"] } : {},
   head: () => ({
     meta: [
-      { title: "Your account — Reelmark" },
-      { name: "description", content: "Your Reelmark profile: the films you watched, saved and posted about." },
-      { property: "og:title", content: "Your account — Reelmark" },
-      { property: "og:description", content: "Your Reelmark profile: the films you watched, saved and posted about." },
+      { title: "My Account — Tiko" },
+      { property: "og:title", content: "My Account — Tiko" },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: AccountPage,
 });
 
 function AccountPage() {
+  const auth = useAuth();
+  const navigate = useNavigate();
   const { tab } = Route.useSearch();
-  const me = personByHandle(ME);
-  return me ? <ProfileView person={me} tab={tab} self /> : <Missing what="profile" />;
+
+  useEffect(() => {
+    if (!auth.loading && !auth.user) void navigate({ to: "/signup" });
+  }, [auth.loading, auth.user]);
+
+  if (auth.loading) return <ProfileSkeleton />;
+  if (!auth.user) return null;
+
+  // Build a person-shaped object from real auth user — no hardcoded data
+  const me = {
+    handle: auth.user.handle || "",
+    name: auth.user.name || "",
+    short: (auth.user.name || "").split(" ")[0] || "You",
+    avatar: auth.user.avatar || undefined,
+    bio: auth.user.bio || undefined,
+    verified: false,
+    films: 0,
+    following: 0,
+    followers: 0,
+    taste: [] as never[],
+    watched: [] as string[],
+    watchlist: [] as string[],
+  };
+
+  return <ProfileView person={me} tab={tab} self />;
 }

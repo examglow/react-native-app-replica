@@ -100,6 +100,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     delete (session as any).passwordHash;
     saveSession(session);
     setUser(session);
+    // Sync with database
+    fetch("/api/users/upsert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(session),
+    }).catch(() => {});
     return { ok: true };
   }
 
@@ -130,19 +136,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const users = readUsers();
       const idx = users.findIndex(u => u.userId === updated.userId);
       if (idx !== -1) { users[idx] = { ...users[idx], ...fields }; saveUsers(users); }
+      // Sync with database
+      fetch("/api/users/me", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-user-id": updated.userId },
+        body: JSON.stringify(fields),
+      }).catch(() => {});
       return updated;
     });
   }
 
   // Called by /auth/complete after Google OAuth
   function setSession(data: AuthUser) {
-    // Persist user in users array too
     const users = readUsers();
     const idx = users.findIndex(u => u.userId === data.userId);
     if (idx === -1) saveUsers([...users, data]);
     else { users[idx] = { ...users[idx], ...data }; saveUsers(users); }
     saveSession(data);
     setUser(data);
+    // Sync with database
+    fetch("/api/users/upsert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }).catch(() => {});
   }
 
   function getGoogleUser(userId: string): AuthUser | null {

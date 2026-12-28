@@ -1,175 +1,175 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bookmark, Heart, MessageCircle, Pause, Play, Plus, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { BottomNav } from "@/components/reelmark";
+import { BottomNav, FeedSkeleton } from "@/components/reelmark";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { AI_VIDEOS, type Video } from "@/lib/data";
-import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "AIVid — Watch AI Videos" },
-      { property: "og:title", content: "AIVid — Watch AI Videos" },
+      { title: "Tiko — Watch AI Videos" },
+      { property: "og:title", content: "Tiko — Watch AI Videos" },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Home,
 });
 
-function VideoCard({ video, active }: { video: Video; active: boolean }) {
-  const store = useStore();
-  const [likedLocal, setLikedLocal] = useState(false);
-  const [savedLocal, setSavedLocal] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [showIcon, setShowIcon] = useState(false);
-  const creatorHandle = video.creator.replace("@", "");
-  const isFollowing = store.following.includes(creatorHandle);
+type FeedVideo = {
+  id: string;
+  title: string;
+  description: string;
+  creator_id: string;
+  video_url: string;
+  thumbnail_url: string;
+  category: string;
+  view_count: number;
+  like_count: number;
+  save_count: number;
+  comment_count: number;
+  liked_by_user: number;
+  saved_by_user: number;
+  creator_name: string;
+  creator_handle: string;
+  creator_avatar: string;
+};
+
+function VideoCard({ video, active }: { video: FeedVideo; active: boolean }) {
+  const auth = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
   const iconTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // When this card becomes active, attempt autoplay
+  const [liked, setLiked] = useState(video.liked_by_user === 1);
+  const [saved, setSaved] = useState(video.saved_by_user === 1);
+  const [likeCount, setLikeCount] = useState(video.like_count);
+  const [commentCount] = useState(video.comment_count);
+  const [playing, setPlaying] = useState(false);
+  const [showIcon, setShowIcon] = useState<"play" | "pause" | false>(false);
+  const [viewSent, setViewSent] = useState(false);
+
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
     if (active) {
       el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      if (!viewSent) { api.viewVideo(video.id); setViewSent(true); }
     } else {
-      el.pause();
-      el.currentTime = 0;
-      setPlaying(false);
+      el.pause(); el.currentTime = 0; setPlaying(false);
     }
   }, [active]);
 
-  const togglePlay = () => {
-    const el = videoRef.current;
-    if (!el) return;
-    if (el.paused) {
-      el.play().then(() => setPlaying(true)).catch(() => {});
-      flashIcon(true);
-    } else {
-      el.pause();
-      setPlaying(false);
-      flashIcon(false);
-    }
-  };
-
-  const flashIcon = (isPlay: boolean) => {
-    setShowIcon(isPlay ? "play" : "pause" as any);
+  const flashIcon = (type: "play" | "pause") => {
+    setShowIcon(type);
     if (iconTimer.current) clearTimeout(iconTimer.current);
     iconTimer.current = setTimeout(() => setShowIcon(false), 700);
   };
 
-  return (
-    <div
-      className="relative w-full shrink-0 snap-start overflow-hidden bg-black"
-      style={{ height: "100dvh" }}
-    >
-      {/* Video — full bleed, covers entire screen including status bar */}
-      <video
-        ref={videoRef}
-        src={video.videoUrl}
-        poster={video.thumb}
-        loop
-        muted
-        playsInline
-        preload="auto"
-        className="absolute inset-0 h-full w-full object-cover"
-      />
+  const togglePlay = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.paused) { el.play().then(() => setPlaying(true)).catch(() => {}); flashIcon("play"); }
+    else { el.pause(); setPlaying(false); flashIcon("pause"); }
+  };
 
-      {/* Gradients */}
+  const handleLike = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const next = !liked;
+    setLiked(next);
+    setLikeCount(c => next ? c + 1 : c - 1);
+    await api.likeVideo(video.id);
+  };
+
+  const handleSave = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSaved(v => !v);
+    await api.saveVideo(video.id);
+  };
+
+  const creatorHandle = video.creator_handle || video.creator_id;
+  const isFollowing = auth.user ? false : false; // simplify — no local follow state
+
+  return (
+    <div className="relative w-full shrink-0 snap-start overflow-hidden bg-black" style={{ height: "100dvh" }}>
+      <video ref={videoRef} src={video.video_url} poster={video.thumbnail_url}
+        loop muted playsInline preload="auto"
+        className="absolute inset-0 h-full w-full object-cover" />
+
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/50 to-transparent" />
 
-      {/* Tap area — full screen tap toggles play/pause */}
-      <button
-        type="button"
-        aria-label={playing ? "Pause" : "Play"}
-        onClick={togglePlay}
+      {/* Tap to play/pause */}
+      <button type="button" onClick={togglePlay}
         className="absolute inset-0 z-10 w-full h-full bg-transparent"
-        style={{ WebkitTapHighlightColor: "transparent" }}
-      />
+        style={{ WebkitTapHighlightColor: "transparent" }} />
 
-      {/* Play/pause flash icon */}
       {showIcon && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
           <div className="flex size-16 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm">
-            {(showIcon as any) === "play"
+            {showIcon === "play"
               ? <Play className="size-8 fill-white text-white ml-1" />
-              : <Pause className="size-8 fill-white text-white" />
-            }
+              : <Pause className="size-8 fill-white text-white" />}
           </div>
         </div>
       )}
 
-      {/* Bottom-left info — z-30 so it sits above the tap area */}
-      <div
-        className="pointer-events-none absolute left-4 right-20 z-30"
-        style={{ bottom: "calc(6rem + env(safe-area-inset-bottom, 0px))" }}
-      >
+      {/* Bottom-left info */}
+      <div className="pointer-events-none absolute left-4 right-20 z-30"
+        style={{ bottom: "calc(6rem + env(safe-area-inset-bottom, 0px))" }}>
         <div className="flex items-center gap-2">
-          <img src={video.avatar} alt="" className="size-8 rounded-full object-cover" />
-          <span className="text-[14px] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.8)]">{video.creator}</span>
+          <img src={video.creator_avatar || `https://i.pravatar.cc/40?u=${video.creator_id}`}
+            alt="" className="size-8 rounded-full object-cover" />
+          <span className="text-[14px] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+            @{creatorHandle}
+          </span>
         </div>
-        <h2 className="mt-1.5 text-[14px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.8)]">{video.title}</h2>
-        <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-zinc-200">{video.desc}</p>
+        <h2 className="mt-1.5 text-[14px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+          {video.title}
+        </h2>
+        <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-zinc-200">{video.description}</p>
       </div>
 
-      {/* Right-side actions — z-30 so buttons work above tap area */}
-      <div
-        className="absolute right-3 z-30 flex flex-col items-center gap-5"
-        style={{ bottom: "calc(6rem + env(safe-area-inset-bottom, 0px))" }}
-      >
-        {/* Avatar → profile; + badge → follow */}
+      {/* Right actions */}
+      <div className="absolute right-3 z-30 flex flex-col items-center gap-5"
+        style={{ bottom: "calc(6rem + env(safe-area-inset-bottom, 0px))" }}>
+
+        {/* Avatar → profile */}
         <div className="relative">
-          <Link
-            to="/profile/$handle"
-            params={{ handle: creatorHandle }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img src={video.avatar} alt="" className="size-10 rounded-full border-2 border-white object-cover" />
+          <Link to="/profile/$handle" params={{ handle: creatorHandle }}
+            onClick={e => e.stopPropagation()}>
+            <img src={video.creator_avatar || `https://i.pravatar.cc/40?u=${video.creator_id}`}
+              alt="" className="size-10 rounded-full border-2 border-white object-cover" />
           </Link>
           {!isFollowing && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); store.toggleFollow(creatorHandle); }}
-              className="absolute -bottom-1.5 left-1/2 flex h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-red-500 text-white"
-            >
+            <button type="button"
+              onClick={async (e) => { e.stopPropagation(); await api.toggleFollow(video.creator_id); }}
+              className="absolute -bottom-1.5 left-1/2 flex h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-red-500 text-white">
               <Plus className="size-3" />
             </button>
           )}
         </div>
 
         {/* Like */}
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); setLikedLocal(v => !v); store.toggleLike(video.id); }}
-          className="flex flex-col items-center gap-1"
-        >
-          <Heart className={cn("size-7", likedLocal ? "fill-red-500 text-red-500" : "text-white")} />
-          <span className="text-[11px] text-white">{video.likes}</span>
+        <button type="button" onClick={handleLike} className="flex flex-col items-center gap-1">
+          <Heart className={cn("size-7", liked ? "fill-red-500 text-red-500" : "text-white")} />
+          <span className="text-[11px] text-white">{likeCount}</span>
         </button>
 
         {/* Comment */}
-        <button type="button" onClick={(e) => e.stopPropagation()} className="flex flex-col items-center gap-1">
+        <button type="button" onClick={e => e.stopPropagation()} className="flex flex-col items-center gap-1">
           <MessageCircle className="size-7 text-white" />
-          <span className="text-[11px] text-white">{video.comments}</span>
+          <span className="text-[11px] text-white">{commentCount}</span>
         </button>
 
         {/* Save */}
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); setSavedLocal(v => !v); store.toggleSave(video.id); }}
-          className="flex flex-col items-center gap-1"
-        >
-          <Bookmark className={cn("size-7", savedLocal ? "fill-yellow-400 text-yellow-400" : "text-white")} />
+        <button type="button" onClick={handleSave} className="flex flex-col items-center gap-1">
+          <Bookmark className={cn("size-7", saved ? "fill-yellow-400 text-yellow-400" : "text-white")} />
         </button>
 
         {/* Share */}
-        <button type="button" onClick={(e) => e.stopPropagation()} className="flex flex-col items-center gap-1">
+        <button type="button" onClick={e => e.stopPropagation()} className="flex flex-col items-center gap-1">
           <Share2 className="size-7 text-white" />
         </button>
       </div>
@@ -179,26 +179,25 @@ function VideoCard({ video, active }: { video: Video; active: boolean }) {
 
 function Home() {
   const auth = useAuth();
-  const navigate = useNavigate();
+  const [videos, setVideos] = useState<FeedVideo[]>([]);
+  const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const feedRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!auth.loading && !auth.user) {
-      void navigate({ to: "/signup" });
-    } else if (!auth.loading && auth.user && !auth.user.onboarded) {
-      void navigate({ to: "/onboarding" });
-    }
-  }, [auth.loading, auth.user]);
+    if (auth.loading) return;
+    // Init DB then fetch feed
+    api.initDb().then(() => api.feed()).then((data: FeedVideo[]) => {
+      setVideos(Array.isArray(data) ? data : []);
+      setLoading(false);
+    }).catch(() => setLoading(false));
+  }, [auth.loading]);
 
-  if (auth.loading || !auth.user) return null;
-
-  // IntersectionObserver to track which card is visible
   useEffect(() => {
     const container = feedRef.current;
-    if (!container) return;
+    if (!container || loading) return;
     const observer = new IntersectionObserver(
-      (entries) => {
+      entries => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
             const cards = container.querySelectorAll("[data-card]");
@@ -209,31 +208,38 @@ function Home() {
       },
       { root: container, threshold: 0.6 }
     );
-    const cards = container.querySelectorAll("[data-card]");
-    cards.forEach(c => observer.observe(c));
+    container.querySelectorAll("[data-card]").forEach(c => observer.observe(c));
     return () => observer.disconnect();
-  }, []);
+  }, [loading]);
+
+  if (loading) {
+    return (
+      <div className="relative bg-black" style={{ height: "100dvh", overflow: "hidden" }}>
+        <div className="mx-auto bg-black" style={{ height: "100dvh", maxWidth: 430, overflow: "hidden" }}>
+          <FeedSkeleton />
+          <BottomNav />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    // Simple full-height layout — no position:fixed trickery that breaks layout
     <div className="relative bg-black" style={{ height: "100dvh", overflow: "hidden" }}>
-      <div
-        className="mx-auto bg-black"
-        style={{ height: "100dvh", maxWidth: 430, overflow: "hidden" }}
-      >
-        {/* Snap scroll feed */}
-        <div
-          ref={feedRef}
-          className="snap-y snap-mandatory overscroll-none"
-          style={{ height: "100dvh", overflowY: "scroll" }}
-        >
-          {AI_VIDEOS.map((video, i) => (
-            <div key={video.id} data-card="" style={{ height: "100dvh" }}>
-              <VideoCard video={video} active={i === activeIndex} />
+      <div className="mx-auto bg-black" style={{ height: "100dvh", maxWidth: 430, overflow: "hidden" }}>
+        <div ref={feedRef} className="snap-y snap-mandatory overscroll-none"
+          style={{ height: "100dvh", overflowY: "scroll" }}>
+          {videos.length === 0 ? (
+            <div className="flex h-full items-center justify-center">
+              <p className="text-zinc-500 text-[15px]">No videos yet.</p>
             </div>
-          ))}
+          ) : (
+            videos.map((video, i) => (
+              <div key={video.id} data-card="" style={{ height: "100dvh" }}>
+                <VideoCard video={video} active={i === activeIndex} />
+              </div>
+            ))
+          )}
         </div>
-
         <BottomNav />
       </div>
     </div>

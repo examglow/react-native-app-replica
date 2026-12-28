@@ -102,13 +102,6 @@ function SetupProfilePage() {
           <ArrowLeft className="size-6" />
         </button>
         <h1 className="text-white text-[17px] font-semibold">Set up your profile</h1>
-        <button
-          type="button"
-          onClick={handleSkip}
-          className="absolute right-5 text-red-500 text-[15px] font-medium"
-        >
-          Skip
-        </button>
       </div>
 
       {/* Scrollable body */}

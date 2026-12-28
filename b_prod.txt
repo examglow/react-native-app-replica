@@ -1,0 +1,208 @@
+[36mvite v8.1.7 [32mbuilding client environment for production...[36m[39m
+[2Ktransforming...✓ 2023 modules transformed.
+rendering chunks...
+computing gzip size...
+.output/public/assets/styles-Cw8zCzBZ.css             98.31 kB │ gzip:  16.00 kB
+.output/public/assets/check-CyIeknBk.js                0.12 kB │ gzip:   0.14 kB
+.output/public/assets/chevron-right-DFQLP66U.js        0.13 kB │ gzip:   0.14 kB
+.output/public/assets/x-COTf6gVt.js                    0.15 kB │ gzip:   0.15 kB
+.output/public/assets/_id-DiDfLRws.js                  0.16 kB │ gzip:   0.15 kB
+.output/public/assets/_handle-D0AoRulO.js              0.16 kB │ gzip:   0.15 kB
+.output/public/assets/arrow-left-BnSUUaHq.js           0.16 kB │ gzip:   0.16 kB
+.output/public/assets/_id-C9WvpGa7.js                  0.18 kB │ gzip:   0.16 kB
+.output/public/assets/_handle-Zkm6mcbK.js              0.18 kB │ gzip:   0.16 kB
+.output/public/assets/useNavigate-BVkZFSGs.js          0.18 kB │ gzip:   0.16 kB
+.output/public/assets/ellipsis-vertical-DulT76E8.js    0.23 kB │ gzip:   0.17 kB
+.output/public/assets/eye-CaPodTF9.js                  0.25 kB │ gzip:   0.20 kB
+.output/public/assets/_handle-Dpa2gj4t.js              0.26 kB │ gzip:   0.20 kB
+.output/public/assets/camera-Aths_hUG.js               0.33 kB │ gzip:   0.25 kB
+.output/public/assets/account-DSDh_b_X.js              0.74 kB │ gzip:   0.46 kB
+.output/public/assets/complete-adkchKky.js             0.86 kB │ gzip:   0.53 kB
+.output/public/assets/share-2-zUxtYEP1.js              0.91 kB │ gzip:   0.50 kB
+.output/public/assets/createLucideIcon-BkqrtljT.js     1.19 kB │ gzip:   0.68 kB
+.output/public/assets/api-pr-9HEr0.js                  1.60 kB │ gzip:   0.55 kB
+.output/public/assets/notifications-sRTwygaJ.js        2.29 kB │ gzip:   1.00 kB
+.output/public/assets/watchlist-DRo0cAfO.js            2.61 kB │ gzip:   1.04 kB
+.output/public/assets/terms-Ch9rzIE9.js                3.05 kB │ gzip:   1.13 kB
+.output/public/assets/privacy-Bwip5kgH.js              3.08 kB │ gzip:   1.13 kB
+.output/public/assets/onboarding-D7C76tYs.js           3.17 kB │ gzip:   1.39 kB
+.output/public/assets/search-D2mQfaTj.js               3.59 kB │ gzip:   1.47 kB
+.output/public/assets/signin-BIMnNOpl.js               3.90 kB │ gzip:   1.77 kB
+.output/public/assets/signup-Bo2x-6Ww.js               3.99 kB │ gzip:   1.80 kB
+.output/public/assets/setup-profile-DPP3gPlP.js        4.94 kB │ gzip:   1.61 kB
+.output/public/assets/settings-CI08s_-G.js             5.98 kB │ gzip:   1.78 kB
+.output/public/assets/routes-DXjntfDt.js               6.46 kB │ gzip:   2.22 kB
+.output/public/assets/reelmark-Djk8aqUM.js             6.80 kB │ gzip:   2.45 kB
+.output/public/assets/preload-helper-CIlN42c-.js       6.96 kB │ gzip:   2.68 kB
+.output/public/assets/useRouter-jReI_Skg.js            8.86 kB │ gzip:   3.36 kB
+.output/public/assets/profile-view-ZKI5cJIP.js        10.11 kB │ gzip:   2.80 kB
+.output/public/assets/store-D41Twy1w.js               13.65 kB │ gzip:   5.39 kB
+.output/public/assets/post-B43deWAf.js                16.30 kB │ gzip:   4.54 kB
+.output/public/assets/utils-DY7WeOwz.js               29.74 kB │ gzip:   9.33 kB
+.output/public/assets/link-44tTKgZz.js                63.54 kB │ gzip:  22.78 kB
+.output/public/assets/_id-CA5zM6hI.js                131.47 kB │ gzip:  42.99 kB
+.output/public/assets/index-DRvsUyiQ.js              346.41 kB │ gzip: 106.62 kB
+
+[32m✓ built in 2.34s[39m
+[36mvite v8.1.7 [32mbuilding ssr environment for production...[36m[39m
+[2Ktransforming...✓ 104 modules transformed.
+rendering chunks...
+computing gzip size...
+node_modules/.nitro/vite/services/ssr/assets/styles-Cw8zCzBZ.css                     98.31 kB │ gzip: 16.00 kB
+node_modules/.nitro/vite/services/ssr/assets/utils-C_uf36nf.js                        0.18 kB │ gzip:  0.15 kB
+node_modules/.nitro/vite/services/ssr/assets/empty-plugin-adapters-D9UWiqvJ.js        0.22 kB │ gzip:  0.16 kB
+node_modules/.nitro/vite/services/ssr/assets/_id-z6DiIYRI.js                          0.31 kB │ gzip:  0.22 kB
+node_modules/.nitro/vite/services/ssr/assets/_handle-C2TGygj4.js                      0.32 kB │ gzip:  0.22 kB
+node_modules/.nitro/vite/services/ssr/assets/_id-8ELHqz1S.js                          0.34 kB │ gzip:  0.24 kB
+node_modules/.nitro/vite/services/ssr/assets/_handle-CNUqIvPl.js                      0.35 kB │ gzip:  0.25 kB
+node_modules/.nitro/vite/services/ssr/assets/complete-DNFKxrRb.js                     0.43 kB │ gzip:  0.27 kB
+node_modules/.nitro/vite/services/ssr/assets/_handle-BxlF5OQf.js                      0.43 kB │ gzip:  0.28 kB
+node_modules/.nitro/vite/services/ssr/assets/signup-B-AyRMdc.js                       0.46 kB │ gzip:  0.30 kB
+node_modules/.nitro/vite/services/ssr/assets/account-D1t7xcdw.js                      0.61 kB │ gzip:  0.35 kB
+node_modules/.nitro/vite/services/ssr/assets/account-B5reo57j.js                      1.19 kB │ gzip:  0.59 kB
+node_modules/.nitro/vite/services/ssr/assets/complete-C5L8USBG.js                     1.41 kB │ gzip:  0.69 kB
+node_modules/.nitro/vite/services/ssr/assets/start-RKGGYzjZ.js                        1.57 kB │ gzip:  0.71 kB
+node_modules/.nitro/vite/services/ssr/assets/_id-B4rAojgQ.js                          1.59 kB │ gzip:  0.66 kB
+node_modules/.nitro/vite/services/ssr/assets/_handle-xAbs5_uU.js                      1.66 kB │ gzip:  0.69 kB
+node_modules/.nitro/vite/services/ssr/assets/api-W-T_Uw-t.js                          2.16 kB │ gzip:  0.72 kB
+node_modules/.nitro/vite/services/ssr/assets/createCsrfMiddleware-B2To0gPJ.js         3.19 kB │ gzip:  1.01 kB
+node_modules/.nitro/vite/services/ssr/assets/notifications-DTk_fCcU.js                3.50 kB │ gzip:  1.28 kB
+node_modules/.nitro/vite/services/ssr/assets/terms-CUz8Kir3.js                        3.84 kB │ gzip:  1.26 kB
+node_modules/.nitro/vite/services/ssr/assets/privacy-BfkAHxgc.js                      3.87 kB │ gzip:  1.26 kB
+node_modules/.nitro/vite/services/ssr/assets/watchlist-C24TpeDa.js                    3.98 kB │ gzip:  1.33 kB
+node_modules/.nitro/vite/services/ssr/assets/auth-CWM4s0-J.js                         4.24 kB │ gzip:  1.47 kB
+node_modules/.nitro/vite/services/ssr/assets/onboarding-GrOvcoQu.js                   4.44 kB │ gzip:  1.70 kB
+node_modules/.nitro/vite/services/ssr/index.js                                        4.61 kB │ gzip:  1.92 kB
+node_modules/.nitro/vite/services/ssr/assets/search-B1FQ8Rpj.js                       4.73 kB │ gzip:  1.68 kB
+node_modules/.nitro/vite/services/ssr/assets/signin-CDEQTBaF.js                       5.45 kB │ gzip:  2.06 kB
+node_modules/.nitro/vite/services/ssr/assets/_tanstack-start-manifest_v-Cfdfoic9.js   5.53 kB │ gzip:  1.14 kB
+node_modules/.nitro/vite/services/ssr/assets/signup-CDGVivKb.js                       5.67 kB │ gzip:  2.10 kB
+node_modules/.nitro/vite/services/ssr/assets/setup-profile-BLiTaT4T.js                7.62 kB │ gzip:  2.08 kB
+node_modules/.nitro/vite/services/ssr/assets/reelmark-BIMzMHum.js                     8.26 kB │ gzip:  2.50 kB
+node_modules/.nitro/vite/services/ssr/assets/settings-BJychFOZ.js                     8.64 kB │ gzip:  2.14 kB
+node_modules/.nitro/vite/services/ssr/assets/routes-CBTaa_CP.js                       9.48 kB │ gzip:  2.66 kB
+node_modules/.nitro/vite/services/ssr/assets/router-BjE7P5ef.js                      15.12 kB │ gzip:  3.66 kB
+node_modules/.nitro/vite/services/ssr/assets/profile-view-BAgmXwpy.js                15.86 kB │ gzip:  3.55 kB
+node_modules/.nitro/vite/services/ssr/assets/store-0_aGQeXC.js                       17.91 kB │ gzip:  5.97 kB
+node_modules/.nitro/vite/services/ssr/assets/_id-NmfxsSr9.js                         21.83 kB │ gzip:  5.08 kB
+node_modules/.nitro/vite/services/ssr/assets/post-B3z6V8pY.js                        22.37 kB │ gzip:  4.67 kB
+node_modules/.nitro/vite/services/ssr/assets/server-pzfam1-l.js                      66.50 kB │ gzip: 16.98 kB
+
+[32m✓ built in 918ms[39m
+
+[90m[[90mnitro[90m][39m [35mo[39m Building [[35mNitro[39m] [2m(preset: [36mnode-server[39m, compatibility: [36m2026-12-28[39m)[22m
+[90m[[90mnitro[90m][39m [32m√[39m Generated public [36m.output/public[39m
+[36mvite v8.1.7 [32mbuilding nitro environment for production...[36m[39m
+[2Ktransforming...✓ 2132 modules transformed.
+[36mi[39m Tracing dependencies:
+- [36mtslib[39m (2.9.1)
+[32m√[39m Traced 1 dependencies (4 files) in 76ms.
+[36mi[39m Ensure your production environment matches the builder OS and architecture ([36mwin32-x64[39m) to avoid native module issues.
+rendering chunks...
+computing gzip size...
+.output/server/_ssr/empty-plugin-adapters-D9UWiqvJ.mjs                                                                           0.23 kB │ gzip:   0.16 kB
+.output/server/_ssr/utils-C_uf36nf.mjs                                                                                           0.27 kB │ gzip:   0.19 kB
+.output/server/_chunks/db.mjs                                                                                                    0.34 kB │ gzip:   0.27 kB
+.output/server/_libs/lucide-react6.mjs                                                                                           0.35 kB │ gzip:   0.26 kB
+.output/server/_libs/lucide-react8.mjs                                                                                           0.37 kB │ gzip:   0.27 kB
+.output/server/_libs/lucide-react14.mjs                                                                                          0.38 kB │ gzip:   0.27 kB
+.output/server/_libs/lucide-react2.mjs                                                                                           0.41 kB │ gzip:   0.29 kB
+.output/server/_id-z6DiIYRI.mjs                                                                                                  0.41 kB │ gzip:   0.27 kB
+.output/server/_libs/lucide-react13.mjs                                                                                          0.42 kB │ gzip:   0.29 kB
+.output/server/_handle-C2TGygj4.mjs                                                                                              0.42 kB │ gzip:   0.27 kB
+.output/server/_id-8ELHqz1S.mjs                                                                                                  0.45 kB │ gzip:   0.29 kB
+.output/server/_handle-CNUqIvPl.mjs                                                                                              0.46 kB │ gzip:   0.30 kB
+.output/server/_libs/lucide-react11.mjs                                                                                          0.50 kB │ gzip:   0.33 kB
+.output/server/_libs/lucide-react10.mjs                                                                                          0.54 kB │ gzip:   0.30 kB
+.output/server/_handle-BxlF5OQf.mjs                                                                                              0.55 kB │ gzip:   0.33 kB
+.output/server/_libs/clsx.mjs                                                                                                    0.55 kB │ gzip:   0.31 kB
+.output/server/_routes/api/videos/[id]/view.mjs                                                                                  0.55 kB │ gzip:   0.33 kB
+.output/server/_ssr/complete-DNFKxrRb.mjs                                                                                        0.57 kB │ gzip:   0.37 kB
+.output/server/_libs/lucide-react5.mjs                                                                                           0.58 kB │ gzip:   0.38 kB
+.output/server/_chunks/ssr-renderer.mjs                                                                                          0.60 kB │ gzip:   0.36 kB
+.output/server/_ssr/signup-B-AyRMdc.mjs                                                                                          0.61 kB │ gzip:   0.41 kB
+.output/server/_routes/api/auth/google.mjs                                                                                       0.70 kB │ gzip:   0.44 kB
+.output/server/_ssr/account-D1t7xcdw.mjs                                                                                         0.76 kB │ gzip:   0.47 kB
+.output/server/_libs/radix-ui__react-direction.mjs                                                                               0.76 kB │ gzip:   0.40 kB
+.output/server/_routes/api/notifications.mjs                                                                                     0.77 kB │ gzip:   0.45 kB
+.output/server/_libs/lucide-react12.mjs                                                                                          0.81 kB │ gzip:   0.38 kB
+.output/server/_libs/tanstack__react-router.mjs                                                                                  0.93 kB │ gzip:   0.48 kB
+.output/server/_routes/api/videos/[id]/save.mjs                                                                                  0.96 kB │ gzip:   0.48 kB
+.output/server/_routes/api/follows/toggle.mjs                                                                                    1.08 kB │ gzip:   0.52 kB
+.output/server/_libs/tanstack__react-router2.mjs                                                                                 1.10 kB │ gzip:   0.58 kB
+.output/server/_routes/api/videos/[id]/like.mjs                                                                                  1.11 kB │ gzip:   0.53 kB
+.output/server/_routes/api/users/upsert.mjs                                                                                      1.21 kB │ gzip:   0.65 kB
+.output/server/_libs/react2.mjs                                                                                                  1.40 kB │ gzip:   0.63 kB
+.output/server/_ssr/account-B5reo57j.mjs                                                                                         1.50 kB │ gzip:   0.68 kB
+.output/server/_routes/api/videos/[id]/comments.mjs                                                                              1.51 kB │ gzip:   0.72 kB
+.output/server/_ssr/start-RKGGYzjZ.mjs                                                                                           1.53 kB │ gzip:   0.70 kB
+.output/server/_routes/api/users/me.mjs                                                                                          1.61 kB │ gzip:   0.66 kB
+.output/server/_libs/tanstack__react-query.mjs                                                                                   1.63 kB │ gzip:   0.74 kB
+.output/server/_ssr/complete-C5L8USBG.mjs                                                                                        1.76 kB │ gzip:   0.78 kB
+.output/server/_routes/api/videos/feed.mjs                                                                                       1.78 kB │ gzip:   0.73 kB
+.output/server/_id-B4rAojgQ.mjs                                                                                                  1.87 kB │ gzip:   0.83 kB
+.output/server/_libs/lucide-react4.mjs                                                                                           1.90 kB │ gzip:   0.68 kB
+.output/server/_runtime.mjs                                                                                                      1.92 kB │ gzip:   0.87 kB
+.output/server/_handle-xAbs5_uU.mjs                                                                                              1.94 kB │ gzip:   0.85 kB
+.output/server/_routes/api/auth/callback.mjs                                                                                     2.10 kB │ gzip:   1.00 kB
+.output/server/_ssr/api-W-T_Uw-t.mjs                                                                                             2.20 kB │ gzip:   0.76 kB
+.output/server/_libs/ufo.mjs                                                                                                     2.21 kB │ gzip:   0.72 kB
+.output/server/_libs/lucide-react3.mjs                                                                                           2.65 kB │ gzip:   0.79 kB
+.output/server/_libs/lucide-react9.mjs                                                                                           2.79 kB │ gzip:   0.86 kB
+.output/server/_libs/h3.mjs                                                                                                      2.80 kB │ gzip:   1.28 kB
+.output/server/_ssr/createCsrfMiddleware-B2To0gPJ.mjs                                                                            3.11 kB │ gzip:   1.01 kB
+.output/server/_libs/lucide-react.mjs                                                                                            4.17 kB │ gzip:   1.18 kB
+.output/server/_ssr/notifications-DTk_fCcU.mjs                                                                                   4.27 kB │ gzip:   1.43 kB
+.output/server/_ssr/ssr.mjs                                                                                                      4.55 kB │ gzip:   1.91 kB
+.output/server/_ssr/auth-CWM4s0-J.mjs                                                                                            4.57 kB │ gzip:   1.57 kB
+.output/server/_ssr/terms-CUz8Kir3.mjs                                                                                           4.73 kB │ gzip:   1.38 kB
+.output/server/_ssr/privacy-BfkAHxgc.mjs                                                                                         4.77 kB │ gzip:   1.38 kB
+.output/server/_ssr/watchlist-C24TpeDa.mjs                                                                                       4.82 kB │ gzip:   1.43 kB
+.output/server/_libs/lucide-react7.mjs                                                                                           4.94 kB │ gzip:   1.24 kB
+.output/server/_ssr/onboarding-GrOvcoQu.mjs                                                                                      5.06 kB │ gzip:   1.80 kB
+.output/server/_ssr/search-B1FQ8Rpj.mjs                                                                                          5.56 kB │ gzip:   1.79 kB
+.output/server/_tanstack-start-manifest_v-Cfdfoic9.mjs                                                                           5.59 kB │ gzip:   1.17 kB
+.output/server/_routes/api/db/init.mjs                                                                                           5.75 kB │ gzip:   1.85 kB
+.output/server/_libs/@tanstack/react-router~router-BjE7P5ef~watchlist-C24TpeDa~terms-CUz8Kir3~signin-CDEQT~onkta63k+[...].mjs    6.10 kB │ gzip:   2.25 kB
+.output/server/_ssr/signin-CDEQTBaF.mjs                                                                                          6.51 kB │ gzip:   2.22 kB
+.output/server/_libs/@tanstack/react-router~server-pzfam1-l~router-BjE7P5ef~complete-C5L8USBG~signup-CDGVi~bqxlffrs+[...].mjs    6.73 kB │ gzip:   1.95 kB
+.output/server/_ssr/signup-CDGVivKb.mjs                                                                                          6.75 kB │ gzip:   2.28 kB
+.output/server/_libs/react-dom.mjs                                                                                               7.10 kB │ gzip:   2.03 kB
+.output/server/_libs/floating-ui__react-dom.mjs                                                                                  8.91 kB │ gzip:   2.72 kB
+.output/server/_ssr/setup-profile-BLiTaT4T.mjs                                                                                   8.91 kB │ gzip:   2.19 kB
+.output/server/_libs/h3-v2+rou3.mjs                                                                                              9.80 kB │ gzip:   3.05 kB
+.output/server/_ssr/reelmark-BIMzMHum.mjs                                                                                        9.89 kB │ gzip:   2.67 kB
+.output/server/_ssr/settings-BJychFOZ.mjs                                                                                       10.53 kB │ gzip:   2.25 kB
+.output/server/_ssr/routes-CBTaa_CP.mjs                                                                                         11.24 kB │ gzip:   2.85 kB
+.output/server/_libs/tanstack__history.mjs                                                                                      12.33 kB │ gzip:   3.66 kB
+.output/server/_libs/@tanstack/react-router~router-BjE7P5ef~complete-C5L8USBG~signup-CDGVivKb~account-B5re~m6wsq6st+[...].mjs   13.08 kB │ gzip:   3.32 kB
+.output/server/_ssr/router-BjE7P5ef.mjs                                                                                         15.83 kB │ gzip:   3.78 kB
+.output/server/_libs/@tanstack/react-router~server-pzfam1-l~router-BjE7P5ef+[...].mjs                                           15.85 kB │ gzip:   4.50 kB
+.output/server/_libs/react.mjs                                                                                                  16.48 kB │ gzip:   4.45 kB
+.output/server/_libs/@tanstack/react-router~router-BjE7P5ef+[...].mjs                                                           16.74 kB │ gzip:   4.69 kB
+.output/server/_ssr/profile-view-BAgmXwpy.mjs                                                                                   18.39 kB │ gzip:   3.70 kB
+.output/server/_ssr/store-0_aGQeXC.mjs                                                                                          18.45 kB │ gzip:   6.06 kB
+.output/server/_libs/seroval.mjs                                                                                                22.57 kB │ gzip:   5.89 kB
+.output/server/index.mjs                                                                                                        23.93 kB │ gzip:   6.56 kB
+.output/server/_libs/@floating-ui/core~_id-NmfxsSr9+[...].mjs                                                                   24.14 kB │ gzip:   6.09 kB
+.output/server/_id-NmfxsSr9.mjs                                                                                                 25.24 kB │ gzip:   5.38 kB
+.output/server/_ssr/post-B3z6V8pY.mjs                                                                                           26.50 kB │ gzip:   4.86 kB
+.output/server/_libs/@floating-ui/dom~_id-NmfxsSr9+[...].mjs                                                                    26.64 kB │ gzip:   6.87 kB
+.output/server/_libs/srvx.mjs                                                                                                   31.89 kB │ gzip:   8.70 kB
+.output/server/_libs/@radix-ui/react-collection~_id-NmfxsSr9+[...].mjs                                                          32.92 kB │ gzip:   7.33 kB
+.output/server/_libs/h3+rou3+srvx.mjs                                                                                           37.62 kB │ gzip:  10.08 kB
+.output/server/_libs/sonner.mjs                                                                                                 53.59 kB │ gzip:  12.09 kB
+.output/server/_ssr/server-pzfam1-l.mjs                                                                                         65.13 kB │ gzip:  16.88 kB
+.output/server/_libs/@radix-ui/react-dropdown-menu~_id-NmfxsSr9+[...].mjs                                                       71.89 kB │ gzip:  14.38 kB
+.output/server/_libs/tailwind-merge.mjs                                                                                         93.31 kB │ gzip:  16.45 kB
+.output/server/_libs/tanstack__query-core.mjs                                                                                  114.73 kB │ gzip:  27.20 kB
+.output/server/_libs/@tanstack/react-router~server-pzfam1-l~router-BjE7P5ef~watchlist-C24TpeDa~terms-CUz8K~im82l2lq+[...].mjs  121.84 kB │ gzip:  31.21 kB
+.output/server/_libs/@radix-ui/react-dialog~_id-NmfxsSr9+[...].mjs                                                             123.20 kB │ gzip:  27.25 kB
+.output/server/_libs/@tanstack/router-core~server-pzfam1-l+[...].mjs                                                           125.52 kB │ gzip:  30.21 kB
+.output/server/_libs/pg~init~toggle~index~me~upsert~comments~like~save~view~feed.mjs                                           149.96 kB │ gzip:  34.83 kB
+.output/server/_libs/@tanstack/react-router~server-pzfam1-l+[...].mjs                                                          551.79 kB │ gzip: 112.81 kB
+
+[32m✓ built in 1.63s[39m
+[36mi[39m Generated [36m.output/nitro.json[39m
+
+[90m[[90mnitro[90m][39m [32m√[39m You can preview this build using [36mnpx vite preview[39m
