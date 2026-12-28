@@ -14,11 +14,13 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PostRouteImport } from './routes/post'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SetupProfileRouteImport } from './routes/setup-profile'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
 import { Route as AuthCompleteRouteImport } from './routes/auth/complete'
 import { Route as MovieIdRouteImport } from './routes/movie/$id'
@@ -49,6 +51,11 @@ const PostRoute = PostRouteImport.update({
   path: '/post',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -72,6 +79,11 @@ const SigninRoute = SigninRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WatchlistRoute = WatchlistRouteImport.update({
@@ -101,11 +113,13 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/post': typeof PostRoute
+  '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/setup-profile': typeof SetupProfileRoute
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
+  '/terms': typeof TermsRoute
   '/watchlist': typeof WatchlistRoute
   '/auth/complete': typeof AuthCompleteRoute
   '/movie/$id': typeof MovieIdRoute
@@ -117,11 +131,13 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/post': typeof PostRoute
+  '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/setup-profile': typeof SetupProfileRoute
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
+  '/terms': typeof TermsRoute
   '/watchlist': typeof WatchlistRoute
   '/auth/complete': typeof AuthCompleteRoute
   '/movie/$id': typeof MovieIdRoute
@@ -134,11 +150,13 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/post': typeof PostRoute
+  '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/setup-profile': typeof SetupProfileRoute
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
+  '/terms': typeof TermsRoute
   '/watchlist': typeof WatchlistRoute
   '/auth/complete': typeof AuthCompleteRoute
   '/movie/$id': typeof MovieIdRoute
@@ -152,11 +170,13 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/post'
+    | '/privacy'
     | '/search'
     | '/settings'
     | '/setup-profile'
     | '/signin'
     | '/signup'
+    | '/terms'
     | '/watchlist'
     | '/auth/complete'
     | '/movie/$id'
@@ -168,11 +188,13 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/post'
+    | '/privacy'
     | '/search'
     | '/settings'
     | '/setup-profile'
     | '/signin'
     | '/signup'
+    | '/terms'
     | '/watchlist'
     | '/auth/complete'
     | '/movie/$id'
@@ -184,11 +206,13 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/post'
+    | '/privacy'
     | '/search'
     | '/settings'
     | '/setup-profile'
     | '/signin'
     | '/signup'
+    | '/terms'
     | '/watchlist'
     | '/auth/complete'
     | '/movie/$id'
@@ -201,11 +225,13 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
   PostRoute: typeof PostRoute
+  PrivacyRoute: typeof PrivacyRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
   SetupProfileRoute: typeof SetupProfileRoute
   SigninRoute: typeof SigninRoute
   SignupRoute: typeof SignupRoute
+  TermsRoute: typeof TermsRoute
   WatchlistRoute: typeof WatchlistRoute
   AuthCompleteRoute: typeof AuthCompleteRoute
   MovieIdRoute: typeof MovieIdRoute
@@ -249,6 +275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PostRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/search': {
       id: '/search'
       path: '/search'
@@ -282,6 +315,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/watchlist': {
@@ -321,11 +361,13 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
   PostRoute: PostRoute,
+  PrivacyRoute: PrivacyRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
   SetupProfileRoute: SetupProfileRoute,
   SigninRoute: SigninRoute,
   SignupRoute: SignupRoute,
+  TermsRoute: TermsRoute,
   WatchlistRoute: WatchlistRoute,
   AuthCompleteRoute: AuthCompleteRoute,
   MovieIdRoute: MovieIdRoute,
