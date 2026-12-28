@@ -1,8 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bookmark, Heart, MessageCircle, Pause, Play, Plus, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { BottomNav } from "@/components/reelmark";
+import { useAuth } from "@/lib/auth";
 import { AI_VIDEOS, type Video } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -177,8 +178,20 @@ function VideoCard({ video, active }: { video: Video; active: boolean }) {
 }
 
 function Home() {
+  const auth = useAuth();
+  const navigate = useNavigate();
   const [activeIndex, setActiveIndex] = useState(0);
   const feedRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!auth.loading && !auth.user) {
+      void navigate({ to: "/signup" });
+    } else if (!auth.loading && auth.user && !auth.user.onboarded) {
+      void navigate({ to: "/onboarding" });
+    }
+  }, [auth.loading, auth.user]);
+
+  if (auth.loading || !auth.user) return null;
 
   // IntersectionObserver to track which card is visible
   useEffect(() => {

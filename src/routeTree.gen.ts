@@ -12,9 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PostRouteImport } from './routes/post'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SetupProfileRouteImport } from './routes/setup-profile'
+import { Route as SigninRouteImport } from './routes/signin'
+import { Route as SignupRouteImport } from './routes/signup'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
 import { Route as MovieIdRouteImport } from './routes/movie/$id'
 import { Route as ProfileHandleRouteImport } from './routes/profile/$handle'
@@ -34,6 +38,11 @@ const NotificationsRoute = NotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PostRoute = PostRouteImport.update({
   id: '/post',
   path: '/post',
@@ -47,6 +56,21 @@ const SearchRoute = SearchRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupProfileRoute = SetupProfileRouteImport.update({
+  id: '/setup-profile',
+  path: '/setup-profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SigninRoute = SigninRouteImport.update({
+  id: '/signin',
+  path: '/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WatchlistRoute = WatchlistRouteImport.update({
@@ -69,9 +93,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/notifications': typeof NotificationsRoute
+  '/onboarding': typeof OnboardingRoute
   '/post': typeof PostRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/setup-profile': typeof SetupProfileRoute
+  '/signin': typeof SigninRoute
+  '/signup': typeof SignupRoute
   '/watchlist': typeof WatchlistRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
@@ -80,9 +108,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/notifications': typeof NotificationsRoute
+  '/onboarding': typeof OnboardingRoute
   '/post': typeof PostRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/setup-profile': typeof SetupProfileRoute
+  '/signin': typeof SigninRoute
+  '/signup': typeof SignupRoute
   '/watchlist': typeof WatchlistRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
@@ -92,9 +124,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/notifications': typeof NotificationsRoute
+  '/onboarding': typeof OnboardingRoute
   '/post': typeof PostRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/setup-profile': typeof SetupProfileRoute
+  '/signin': typeof SigninRoute
+  '/signup': typeof SignupRoute
   '/watchlist': typeof WatchlistRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
@@ -105,9 +141,13 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/notifications'
+    | '/onboarding'
     | '/post'
     | '/search'
     | '/settings'
+    | '/setup-profile'
+    | '/signin'
+    | '/signup'
     | '/watchlist'
     | '/movie/$id'
     | '/profile/$handle'
@@ -116,9 +156,13 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/notifications'
+    | '/onboarding'
     | '/post'
     | '/search'
     | '/settings'
+    | '/setup-profile'
+    | '/signin'
+    | '/signup'
     | '/watchlist'
     | '/movie/$id'
     | '/profile/$handle'
@@ -127,9 +171,13 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/notifications'
+    | '/onboarding'
     | '/post'
     | '/search'
     | '/settings'
+    | '/setup-profile'
+    | '/signin'
+    | '/signup'
     | '/watchlist'
     | '/movie/$id'
     | '/profile/$handle'
@@ -139,9 +187,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   NotificationsRoute: typeof NotificationsRoute
+  OnboardingRoute: typeof OnboardingRoute
   PostRoute: typeof PostRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
+  SetupProfileRoute: typeof SetupProfileRoute
+  SigninRoute: typeof SigninRoute
+  SignupRoute: typeof SignupRoute
   WatchlistRoute: typeof WatchlistRoute
   MovieIdRoute: typeof MovieIdRoute
   ProfileHandleRoute: typeof ProfileHandleRoute
@@ -170,6 +222,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/post': {
       id: '/post'
       path: '/post'
@@ -189,6 +248,27 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup-profile': {
+      id: '/setup-profile'
+      path: '/setup-profile'
+      fullPath: '/setup-profile'
+      preLoaderRoute: typeof SetupProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signin': {
+      id: '/signin'
+      path: '/signin'
+      fullPath: '/signin'
+      preLoaderRoute: typeof SigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/watchlist': {
@@ -219,9 +299,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   NotificationsRoute: NotificationsRoute,
+  OnboardingRoute: OnboardingRoute,
   PostRoute: PostRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
+  SetupProfileRoute: SetupProfileRoute,
+  SigninRoute: SigninRoute,
+  SignupRoute: SignupRoute,
   WatchlistRoute: WatchlistRoute,
   MovieIdRoute: MovieIdRoute,
   ProfileHandleRoute: ProfileHandleRoute,
