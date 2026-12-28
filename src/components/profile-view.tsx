@@ -210,50 +210,31 @@ export function ProfileView({ person, tab: rawTab, self = false }: { person: Per
           </span>
         </p>
 
-        {/* Action buttons */}
-        <div className="mt-3 flex items-center gap-3">
-          {self ? (
-            <>
-              <button
-                type="button"
-                onClick={openEdit}
-                className="rounded-full border border-zinc-600 px-8 py-2 text-[14px] font-medium text-white"
-              >
-                Edit Profile
-              </button>
-              <button
-                type="button"
-                onClick={() => toast("Upload flow opens here")}
-                className="rounded-full bg-red-600 px-6 py-2 text-[14px] font-medium text-white"
-              >
-                New Post
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                aria-pressed={isFollowing}
-                onClick={() => store.toggleFollow(person.handle)}
-                className={cn(
-                  "rounded-full px-8 py-2 text-[14px] font-medium",
-                  isFollowing
-                    ? "border border-zinc-600 bg-transparent text-white"
-                    : "bg-red-600 text-white",
-                )}
-              >
-                {isFollowing ? "Following" : "Follow"}
-              </button>
-              <button
-                type="button"
-                onClick={() => toast(`Message to ${person.short}`, { description: "Messaging isn't available yet." })}
-                className="rounded-full border border-zinc-600 px-6 py-2 text-[14px] font-medium text-white"
-              >
-                Message
-              </button>
-            </>
-          )}
-        </div>
+        {/* Action buttons — only for spectators, not self */}
+        {!self && (
+          <div className="mt-3 flex items-center gap-3">
+            <button
+              type="button"
+              aria-pressed={isFollowing}
+              onClick={() => store.toggleFollow(person.handle)}
+              className={cn(
+                "rounded-full px-8 py-2 text-[14px] font-medium",
+                isFollowing
+                  ? "border border-zinc-600 bg-transparent text-white"
+                  : "bg-red-600 text-white",
+              )}
+            >
+              {isFollowing ? "Following" : "Follow"}
+            </button>
+            <button
+              type="button"
+              onClick={() => toast(`Message to ${person.short}`, { description: "Messaging isn't available yet." })}
+              className="rounded-full border border-zinc-600 px-6 py-2 text-[14px] font-medium text-white"
+            >
+              Message
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="px-4">
