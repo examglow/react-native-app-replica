@@ -83,22 +83,40 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Reelmark — Movie tracking with friends" },
-      { name: "description", content: "Reelmark is a social movie tracker: log films, keep a watchlist and see what your friends are watching." },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Reelmark — Movie tracking with friends" },
-      { property: "og:description", content: "Log films, keep a watchlist and see what your friends are watching." },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { title: "AIVid — Watch AI Videos" },
+      { name: "description", content: "Watch AI-generated videos. Discover, create and share." },
+      { name: "author", content: "AIVid" },
+      // PWA
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "apple-mobile-web-app-title", content: "AIVid" },
+      { name: "application-name", content: "AIVid" },
+      { name: "theme-color", content: "#000000" },
+      { name: "msapplication-TileColor", content: "#000000" },
+      { name: "msapplication-TileImage", content: "/logo.png" },
+      // OG
+      { property: "og:title", content: "AIVid — Watch AI Videos" },
+      { property: "og:description", content: "Watch AI-generated videos. Discover, create and share." },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "/logo.png" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "AIVid" },
+      { name: "twitter:image", content: "/logo.png" },
     ],
     links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "stylesheet", href: appCss },
+      // Favicon — use logo.png as the main icon
+      { rel: "icon", href: "/logo.png", type: "image/png" },
+      { rel: "shortcut icon", href: "/logo.png", type: "image/png" },
+      // Apple PWA icons
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "apple-touch-icon", sizes: "192x192", href: "/icon-192.png" },
+      { rel: "apple-touch-icon", sizes: "512x512", href: "/icon-512.png" },
+      // PWA manifest
+      { rel: "manifest", href: "/manifest.json" },
+      // Fonts
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" },
@@ -112,11 +130,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className="dark" style={{ background: "#000" }}>
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body style={{ background: "#000", margin: 0 }}>
         {children}
         <Scripts />
       </body>
