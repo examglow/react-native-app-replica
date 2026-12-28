@@ -1,6 +1,6 @@
 {
-  "name": "AIVid",
-  "short_name": "AIVid",
+  "name": "Tiko",
+  "short_name": "Tiko",
   "description": "Watch AI-generated videos",
   "start_url": "/",
   "display": "standalone",

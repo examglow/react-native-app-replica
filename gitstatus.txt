@@ -1,0 +1,3 @@
+70cfcbc Real file picker, video preview, clean feed, Discover UI, Settings & Privacy page, profile fixes
+c182d53 Avatar on banner, no category pills, follow at top, glass nav, Discover tab, full post flow
+79c8a30 TikTok-style feed, post page, watchlist, clean notifications, full profile edit

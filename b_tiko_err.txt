@@ -1,0 +1,25 @@
+[33mThe plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the [1mresolve.tsconfigPaths[22m option. You can remove the plugin and set [1mresolve.tsconfigPaths: true[22m in your Vite config instead.[39m
+Warning: Route file "C:/Users/Administrator/Desktop/Ai app/react-native-app-replica/src/routes/api.auth.callback.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Users\Administrator\Desktop\Ai app\react-native-app-replica\src\routes\-api.auth.callback.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Users/Administrator/Desktop/Ai app/react-native-app-replica/src/routes/api.auth.google.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Users\Administrator\Desktop\Ai app\react-native-app-replica\src\routes\-api.auth.google.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+[33m[33m[PLUGIN_TIMINGS] [0mYour build spent significant time in plugins. Here is a breakdown:
+  - vite-tsconfig-paths (50%)
+  - tanstack-start-core:import-protection (43%)
+  - tanstack-start-core:import-protection-transform-cache (6%)
+See https://rolldown.rs/reference/InputOptions.checks#plugintimings for more details.
+[39m

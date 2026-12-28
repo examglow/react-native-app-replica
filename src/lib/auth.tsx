@@ -16,42 +16,39 @@ export type AuthUser = {
   bio: string;
   preferences: string[];
   onboarded: boolean;
+  fromGoogle?: boolean;
 };
 
-type StoredUser = AuthUser & { passwordHash: string };
+type StoredUser = AuthUser & { passwordHash?: string };
 
 type SignResult = { ok: true } | { ok: false; error: string };
 
 type AuthContextType = {
   user: AuthUser | null;
   loading: boolean;
-  signUp: (email: string, password: string, name: string) => SignResult;
-  signIn: (email: string, password: string) => SignResult;
+  signUp: (email: string, name: string) => SignResult;
+  signIn: (email: string) => SignResult;
   signOut: () => void;
   updateUser: (fields: Partial<AuthUser>) => void;
+  setSession: (data: AuthUser) => void;
+  getGoogleUser: (userId: string) => AuthUser | null;
 };
 
-const SESSION_KEY = "aivid_session";
-const USERS_KEY = "aivid_users";
+const SESSION_KEY = "tiko_session";
+const USERS_KEY   = "tiko_users";
 
 function readSession(): AuthUser | null {
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as AuthUser;
-  } catch {
-    return null;
-  }
+    const raw = typeof window !== "undefined" ? localStorage.getItem(SESSION_KEY) : null;
+    return raw ? (JSON.parse(raw) as AuthUser) : null;
+  } catch { return null; }
 }
 
 function readUsers(): StoredUser[] {
   try {
-    const raw = localStorage.getItem(USERS_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as StoredUser[];
-  } catch {
-    return [];
-  }
+    const raw = typeof window !== "undefined" ? localStorage.getItem(USERS_KEY) : null;
+    return raw ? (JSON.parse(raw) as StoredUser[]) : [];
+  } catch { return []; }
 }
 
 function saveSession(user: AuthUser) {
@@ -62,12 +59,8 @@ function saveUsers(users: StoredUser[]) {
   localStorage.setItem(USERS_KEY, JSON.stringify(users));
 }
 
-function hashPassword(password: string): string {
-  return btoa(password);
-}
-
 function generateHandle(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "");
+  return name.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "").slice(0, 20) || "user";
 }
 
 function generateId(): string {
@@ -77,77 +70,47 @@ function generateId(): string {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [user, setUser]       = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const session = readSession();
-    setUser(session);
+    setUser(readSession());
     setLoading(false);
   }, []);
 
-  function signUp(email: string, password: string, name: string): SignResult {
+  // Email-only signup (no password — Google is primary)
+  function signUp(email: string, name: string): SignResult {
     const users = readUsers();
-    const existing = users.find(
-      (u) => u.email.toLowerCase() === email.toLowerCase()
-    );
-    if (existing) {
+    if (users.find(u => u.email.toLowerCase() === email.toLowerCase())) {
       return { ok: false, error: "An account with this email already exists." };
     }
-
     const newUser: StoredUser = {
       userId: generateId(),
-      name,
-      handle: generateHandle(name),
+      name: name || email.split("@")[0],
+      handle: generateHandle(name || email.split("@")[0]),
       email,
       avatar: "",
       cover: "",
       bio: "",
       preferences: [],
       onboarded: false,
-      passwordHash: hashPassword(password),
     };
-
     saveUsers([...users, newUser]);
-
-    const session: AuthUser = {
-      userId: newUser.userId,
-      name: newUser.name,
-      handle: newUser.handle,
-      email: newUser.email,
-      avatar: newUser.avatar,
-      cover: newUser.cover,
-      bio: newUser.bio,
-      preferences: newUser.preferences,
-      onboarded: newUser.onboarded,
-    };
+    const session = { ...newUser };
+    delete (session as any).passwordHash;
     saveSession(session);
     setUser(session);
     return { ok: true };
   }
 
-  function signIn(email: string, password: string): SignResult {
+  function signIn(email: string): SignResult {
     const users = readUsers();
-    const found = users.find(
-      (u) => u.email.toLowerCase() === email.toLowerCase()
-    );
-    if (!found) {
-      return { ok: false, error: "No account found with that email." };
-    }
-    if (found.passwordHash !== hashPassword(password)) {
-      return { ok: false, error: "Incorrect password." };
-    }
-
+    const found = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    if (!found) return { ok: false, error: "No account found with that email." };
     const session: AuthUser = {
-      userId: found.userId,
-      name: found.name,
-      handle: found.handle,
-      email: found.email,
-      avatar: found.avatar,
-      cover: found.cover,
-      bio: found.bio,
-      preferences: found.preferences,
-      onboarded: found.onboarded,
+      userId: found.userId, name: found.name, handle: found.handle,
+      email: found.email, avatar: found.avatar, cover: found.cover,
+      bio: found.bio, preferences: found.preferences, onboarded: found.onboarded,
     };
     saveSession(session);
     setUser(session);
@@ -160,25 +123,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function updateUser(fields: Partial<AuthUser>) {
-    setUser((prev) => {
+    setUser(prev => {
       if (!prev) return prev;
       const updated = { ...prev, ...fields };
       saveSession(updated);
-
-      // Also update the users array
       const users = readUsers();
-      const idx = users.findIndex((u) => u.userId === updated.userId);
-      if (idx !== -1) {
-        users[idx] = { ...users[idx], ...fields };
-        saveUsers(users);
-      }
-
+      const idx = users.findIndex(u => u.userId === updated.userId);
+      if (idx !== -1) { users[idx] = { ...users[idx], ...fields }; saveUsers(users); }
       return updated;
     });
   }
 
+  // Called by /auth/complete after Google OAuth
+  function setSession(data: AuthUser) {
+    // Persist user in users array too
+    const users = readUsers();
+    const idx = users.findIndex(u => u.userId === data.userId);
+    if (idx === -1) saveUsers([...users, data]);
+    else { users[idx] = { ...users[idx], ...data }; saveUsers(users); }
+    saveSession(data);
+    setUser(data);
+  }
+
+  function getGoogleUser(userId: string): AuthUser | null {
+    const users = readUsers();
+    const found = users.find(u => u.userId === userId);
+    if (!found) return null;
+    const { ...session } = found;
+    delete (session as any).passwordHash;
+    return session as AuthUser;
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, signUp, signIn, signOut, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, signUp, signIn, signOut, updateUser, setSession, getGoogleUser }}>
       {children}
     </AuthContext.Provider>
   );

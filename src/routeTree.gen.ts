@@ -20,6 +20,7 @@ import { Route as SetupProfileRouteImport } from './routes/setup-profile'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
+import { Route as AuthCompleteRouteImport } from './routes/auth/complete'
 import { Route as MovieIdRouteImport } from './routes/movie/$id'
 import { Route as ProfileHandleRouteImport } from './routes/profile/$handle'
 
@@ -78,6 +79,11 @@ const WatchlistRoute = WatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCompleteRoute = AuthCompleteRouteImport.update({
+  id: '/auth/complete',
+  path: '/auth/complete',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MovieIdRoute = MovieIdRouteImport.update({
   id: '/movie/$id',
   path: '/movie/$id',
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/watchlist': typeof WatchlistRoute
+  '/auth/complete': typeof AuthCompleteRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
 }
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/watchlist': typeof WatchlistRoute
+  '/auth/complete': typeof AuthCompleteRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
 }
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/signin': typeof SigninRoute
   '/signup': typeof SignupRoute
   '/watchlist': typeof WatchlistRoute
+  '/auth/complete': typeof AuthCompleteRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
 }
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/signup'
     | '/watchlist'
+    | '/auth/complete'
     | '/movie/$id'
     | '/profile/$handle'
   fileRoutesByTo: FileRoutesByTo
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/signup'
     | '/watchlist'
+    | '/auth/complete'
     | '/movie/$id'
     | '/profile/$handle'
   id:
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/signup'
     | '/watchlist'
+    | '/auth/complete'
     | '/movie/$id'
     | '/profile/$handle'
   fileRoutesById: FileRoutesById
@@ -195,6 +207,7 @@ export interface RootRouteChildren {
   SigninRoute: typeof SigninRoute
   SignupRoute: typeof SignupRoute
   WatchlistRoute: typeof WatchlistRoute
+  AuthCompleteRoute: typeof AuthCompleteRoute
   MovieIdRoute: typeof MovieIdRoute
   ProfileHandleRoute: typeof ProfileHandleRoute
 }
@@ -278,6 +291,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WatchlistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/complete': {
+      id: '/auth/complete'
+      path: '/auth/complete'
+      fullPath: '/auth/complete'
+      preLoaderRoute: typeof AuthCompleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/movie/$id': {
       id: '/movie/$id'
       path: '/movie/$id'
@@ -307,6 +327,7 @@ const rootRouteChildren: RootRouteChildren = {
   SigninRoute: SigninRoute,
   SignupRoute: SignupRoute,
   WatchlistRoute: WatchlistRoute,
+  AuthCompleteRoute: AuthCompleteRoute,
   MovieIdRoute: MovieIdRoute,
   ProfileHandleRoute: ProfileHandleRoute,
 }

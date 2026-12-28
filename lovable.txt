@@ -1,0 +1,21 @@
+ Volume in drive C has no label.
+ Volume Serial Number is 66A5-EE3C
+
+ Directory of C:\Users\Administrator\Desktop\Ai app\react-native-app-replica\node_modules\@lovable.dev\vite-tanstack-config\dist
+
+12/27/2026  12:47 PM    <DIR>          .
+12/27/2026  12:47 PM    <DIR>          ..
+12/27/2026  12:47 PM            18,879 dev-server-bridge.cjs
+12/27/2026  12:47 PM               972 dev-server-bridge.d.cts
+12/27/2026  12:47 PM               972 dev-server-bridge.d.ts
+12/27/2026  12:47 PM            18,554 dev-server-bridge.js
+12/27/2026  12:47 PM            23,105 hmr-gate.cjs
+12/27/2026  12:47 PM             2,336 hmr-gate.d.cts
+12/27/2026  12:47 PM             2,336 hmr-gate.d.ts
+12/27/2026  12:47 PM            22,871 hmr-gate.js
+12/27/2026  12:47 PM            71,207 index.cjs
+12/27/2026  12:47 PM             4,925 index.d.cts
+12/27/2026  12:47 PM             4,925 index.d.ts
+12/27/2026  12:47 PM            69,456 index.js
+              12 File(s)        240,538 bytes
+               2 Dir(s)  132,229,136,384 bytes free

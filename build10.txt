@@ -1,0 +1,67 @@
+[33mThe plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the [1mresolve.tsconfigPaths[22m option. You can remove the plugin and set [1mresolve.tsconfigPaths: true[22m in your Vite config instead.[39m
+[36mvite v8.1.7 [32mbuilding client environment for production...[36m[39m
+[2Ktransforming...✓ 2007 modules transformed.
+rendering chunks...
+computing gzip size...
+.output/public/assets/styles-DCbvqcyV.css             95.70 kB │ gzip:  15.64 kB
+.output/public/assets/chevron-right-pQAmO8Sw.js        0.11 kB │ gzip:   0.13 kB
+.output/public/assets/plus-CXwvgRo_.js                 0.14 kB │ gzip:   0.14 kB
+.output/public/assets/x-Cexmgnrp.js                    0.14 kB │ gzip:   0.14 kB
+.output/public/assets/arrow-left-B2sAey6Z.js           0.15 kB │ gzip:   0.15 kB
+.output/public/assets/_id-aytXso_C.js                  0.16 kB │ gzip:   0.15 kB
+.output/public/assets/_handle-BbLLFi9s.js              0.16 kB │ gzip:   0.15 kB
+.output/public/assets/_id-DvHEsnTY.js                  0.18 kB │ gzip:   0.16 kB
+.output/public/assets/_handle-w7TxbGQi.js              0.18 kB │ gzip:   0.16 kB
+.output/public/assets/useNavigate-BVkZFSGs.js          0.18 kB │ gzip:   0.16 kB
+.output/public/assets/ellipsis-vertical-CwgHNVX7.js    0.22 kB │ gzip:   0.16 kB
+.output/public/assets/eye-BxUo4z9h.js                  0.24 kB │ gzip:   0.19 kB
+.output/public/assets/_handle-C_Htihsa.js              0.26 kB │ gzip:   0.21 kB
+.output/public/assets/account-CvESJyra.js              0.36 kB │ gzip:   0.26 kB
+.output/public/assets/share-2-CC-tDUdu.js              0.90 kB │ gzip:   0.50 kB
+.output/public/assets/notifications-CaI1HgK2.js        1.17 kB │ gzip:   0.64 kB
+.output/public/assets/watchlist-Cre1mmKL.js            2.46 kB │ gzip:   0.97 kB
+.output/public/assets/search-CFfSyp6d.js               3.44 kB │ gzip:   1.39 kB
+.output/public/assets/routes-B9N-P67d.js               4.23 kB │ gzip:   1.39 kB
+.output/public/assets/reelmark-Chhw8sdb.js             4.68 kB │ gzip:   2.02 kB
+.output/public/assets/settings-DDFXFY0H.js             5.98 kB │ gzip:   1.78 kB
+.output/public/assets/preload-helper-Cc9Wlp0s.js       6.97 kB │ gzip:   2.68 kB
+.output/public/assets/useRouter-jReI_Skg.js            8.86 kB │ gzip:   3.36 kB
+.output/public/assets/profile-view-CeO0zPXD.js        10.56 kB │ gzip:   2.91 kB
+.output/public/assets/post-CVJtouDC.js                16.25 kB │ gzip:   4.51 kB
+.output/public/assets/utils-BrrxqH-I.js               30.96 kB │ gzip:   9.94 kB
+.output/public/assets/store-C8CsYkwx.js               76.88 kB │ gzip:  28.11 kB
+.output/public/assets/_id-kIpLGubn.js                131.44 kB │ gzip:  42.99 kB
+.output/public/assets/index-DBRKx5pN.js              341.65 kB │ gzip: 105.10 kB
+
+[33m[33m[PLUGIN_TIMINGS] [0mYour build spent significant time in plugins. Here is a breakdown:
+  - vite-tsconfig-paths (62%)
+  - tanstack-start-core:import-protection (38%)
+See https://rolldown.rs/reference/InputOptions.checks#plugintimings for more details.
+[39m
+[32m✓ built in 26.97s[39m
+[36mvite v8.1.7 [32mbuilding ssr environment for production...[36m[39m
+[2Ktransforming...✓ 88 modules transformed.
+[31m✗[39m Build failed in 3.53s
+[31merror during build:
+[31mBuild failed with 1 error:
+
+[plugin vite:prepare-out-dir]
+Error: ENOTEMPTY, Directory not empty: 'C:\Users\Administrator\Desktop\Ai app\react-native-app-replica\node_modules\.nitro\vite\services\ssr\assets'
+    at Object.rmSync (node:fs:1600:18)
+    at emptyDir (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/vite/dist/node/chunks/node.js:2420:11)
+    at prepareOutDir (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/vite/dist/node/chunks/node.js:32977:55)
+    at PluginContextImpl.handler (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/vite/dist/node/chunks/node.js:32966:6)
+    at PluginContextImpl.handler (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/vite/dist/node/chunks/node.js:33490:13)
+    at plugin (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/rolldown/dist/shared/bindingify-input-options-EnUlEF0T.mjs:1607:17)
+    at plugin.<computed> (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/rolldown/dist/shared/bindingify-input-options-EnUlEF0T.mjs:1906:18)[31m
+    at aggregateBindingErrorsIntoJsError (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/rolldown/dist/shared/error-BgfXq0Tb.mjs:48:18)
+    at unwrapBindingResult (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/rolldown/dist/shared/error-BgfXq0Tb.mjs:18:128)
+    at #build (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/rolldown/dist/shared/rolldown-DP_p9pd3.mjs:132:34)
+    at async buildEnvironment (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/vite/dist/node/chunks/node.js:33230:66)
+    at async Object.build (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/vite/dist/node/chunks/node.js:33652:19)
+    at async buildStartViteEnvironments (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/@tanstack/start-plugin-core/dist/esm/vite/planning.js:96:23)
+    at async Object.buildApp (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/@tanstack/start-plugin-core/dist/esm/vite/plugin.js:114:8)
+    at async Object.buildApp (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/vite/dist/node/chunks/node.js:33644:6)
+    at async CAC.<anonymous> (file:///C:/Users/Administrator/Desktop/Ai%20app/react-native-app-replica/node_modules/vite/dist/node/cli.js:776:3) {
+  errors: [Getter/Setter]
+}[39m
