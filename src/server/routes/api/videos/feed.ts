@@ -62,7 +62,8 @@ export default defineEventHandler(async (event) => {
     `SELECT
        v.id, v.title, v.description, v.creator_id, v.video_url, v.thumbnail_url,
        v.category, v.media_type, v.visibility, v.allow_comments, v.allow_reuse,
-       v.allow_visual_search, v.high_quality, v.audience_control, v.created_at,
+       v.allow_visual_search, v.allow_downloads, v.high_quality, v.audience_control,
+       v.targeted_countries, v.created_at,
        (SELECT COUNT(*)::int FROM video_views vv WHERE vv.video_id = v.id) AS view_count,
        u.name  AS creator_name,
        u.handle AS creator_handle,

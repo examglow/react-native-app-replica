@@ -21,8 +21,10 @@ export default defineEventHandler(async (event) => {
     allowComments,
     allowReuse,
     allowVisualSearch,
+    allowDownloads,
     highQuality,
     audienceControl,
+    targetedCountries,
   } = body;
 
   if (!videoUrl?.trim()) {
@@ -46,13 +48,17 @@ export default defineEventHandler(async (event) => {
     ? "friends"
     : "everyone";
 
+  const safeCountries = Array.isArray(targetedCountries)
+    ? Array.from(new Set(targetedCountries.map((c) => String(c).trim()).filter(Boolean))).slice(0, 20)
+    : [];
+
   const { rows } = await db.query(
     `INSERT INTO videos(
        id, title, description, creator_id, video_url, thumbnail_url, category,
        media_type, visibility, allow_comments, allow_reuse, allow_visual_search,
-       high_quality, audience_control
+       allow_downloads, high_quality, audience_control, targeted_countries
      )
-     VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+     VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      RETURNING *`,
     [
       id,
@@ -67,8 +73,10 @@ export default defineEventHandler(async (event) => {
       allowComments !== false,
       allowReuse !== false,
       allowVisualSearch !== false,
+      allowDownloads !== false,
       highQuality !== false,
       Boolean(audienceControl),
+      safeCountries,
     ]
   );
 

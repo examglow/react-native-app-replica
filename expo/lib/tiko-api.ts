@@ -380,6 +380,12 @@ export const tikoApi = {
     mediaType: "video" | "image";
     visibility: "everyone" | "friends";
     allowComments: boolean;
+    highQuality?: boolean;
+    allowReuse?: boolean;
+    allowVisualSearch?: boolean;
+    allowDownloads?: boolean;
+    audienceControl?: boolean;
+    targetedCountries?: string[];
   }) => {
     const res = await fetch(`${API_BASE}/api/videos/create`, {
       method: "POST",

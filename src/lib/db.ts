@@ -146,8 +146,10 @@ export async function ensureSchema(): Promise<void> {
         allow_comments BOOLEAN DEFAULT true,
         allow_reuse BOOLEAN DEFAULT true,
         allow_visual_search BOOLEAN DEFAULT true,
+        allow_downloads BOOLEAN DEFAULT true,
         high_quality BOOLEAN DEFAULT true,
         audience_control BOOLEAN DEFAULT false,
+        targeted_countries TEXT[] DEFAULT '{}',
         view_count INTEGER DEFAULT 0,
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
@@ -157,8 +159,10 @@ export async function ensureSchema(): Promise<void> {
       ALTER TABLE videos ADD COLUMN IF NOT EXISTS allow_comments BOOLEAN DEFAULT true;
       ALTER TABLE videos ADD COLUMN IF NOT EXISTS allow_reuse BOOLEAN DEFAULT true;
       ALTER TABLE videos ADD COLUMN IF NOT EXISTS allow_visual_search BOOLEAN DEFAULT true;
+      ALTER TABLE videos ADD COLUMN IF NOT EXISTS allow_downloads BOOLEAN DEFAULT true;
       ALTER TABLE videos ADD COLUMN IF NOT EXISTS high_quality BOOLEAN DEFAULT true;
       ALTER TABLE videos ADD COLUMN IF NOT EXISTS audience_control BOOLEAN DEFAULT false;
+      ALTER TABLE videos ADD COLUMN IF NOT EXISTS targeted_countries TEXT[] DEFAULT '{}';
 
       CREATE TABLE IF NOT EXISTS video_likes (
         user_id TEXT NOT NULL,

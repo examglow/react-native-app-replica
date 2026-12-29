@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Dimensions,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -27,7 +28,33 @@ const CELL_GAP = 2;
 const CELL_W = (SCREEN_W - CELL_GAP * 2) / 3;
 const CELL_H = Math.round((CELL_W * 4) / 3);
 
-const CATEGORIES = ["Art", "Music", "Science", "Gaming", "Tech", "Animals", "Space", "Comedy", "Action", "Anime"];
+const CATEGORIES = [
+  "Art",
+  "Music",
+  "Science",
+  "Gaming",
+  "Tech",
+  "Animals",
+  "Space",
+  "Comedy",
+  "Action",
+  "Anime",
+];
+
+const COUNTRIES = [
+  "Ghana",
+  "Nigeria",
+  "United States",
+  "United Kingdom",
+  "Canada",
+  "South Africa",
+  "Kenya",
+  "France",
+  "Germany",
+  "Japan",
+  "Brazil",
+  "India",
+];
 
 function formatDuration(sec: number): string {
   const s = Math.max(0, Math.round(sec || 0));
@@ -36,20 +63,115 @@ function formatDuration(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-function PreviewVideo({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri, (p) => {
+function cleanLocalUri(uri: string): string {
+  if (!uri) return "";
+  const hashIdx = uri.indexOf("#");
+  return hashIdx !== -1 ? uri.slice(0, hashIdx) : uri;
+}
+
+function PreviewVideo({ uri, posterUri }: { uri: string; posterUri: string }) {
+  const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  const playableUri = cleanLocalUri(uri);
+  const canTryVideo =
+    playableUri.startsWith("file://") ||
+    playableUri.startsWith("http://") ||
+    playableUri.startsWith("https://");
+
+  const player = useVideoPlayer(canTryVideo ? playableUri : null, (p) => {
     p.loop = true;
     p.muted = false;
     p.volume = 1;
-    p.play();
+    try {
+      p.play();
+    } catch {}
   });
+
+  useEffect(() => {
+    if (!canTryVideo || !player) {
+      setFailed(true);
+      return;
+    }
+    const sub = player.addListener("statusChange", (ev) => {
+      if (ev.status === "readyToPlay") {
+        setReady(true);
+        setFailed(false);
+      } else if (ev.status === "error") {
+        setFailed(true);
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [canTryVideo, player]);
+
+  function togglePlay() {
+    if (!canTryVideo || failed || !player) return;
+    if (paused) {
+      try {
+        player.play();
+        setPaused(false);
+      } catch {}
+    } else {
+      try {
+        player.pause();
+        setPaused(true);
+      } catch {}
+    }
+  }
+
   return (
-    <VideoView
-      player={player}
-      style={styles.previewMedia}
-      contentFit="contain"
-      nativeControls={false}
-    />
+    <Pressable style={styles.previewMedia} onPress={togglePlay}>
+      {/* Always show crisp thumbnail poster underneath so we never flash a blank/broken screen */}
+      <ExpoImage source={{ uri: posterUri }} style={StyleSheet.absoluteFill} contentFit="contain" />
+
+      {canTryVideo && !failed ? (
+        <VideoView
+          player={player}
+          style={[StyleSheet.absoluteFill, !ready && { opacity: 0 }]}
+          contentFit="contain"
+          nativeControls={false}
+          allowsPictureInPicture={false}
+        />
+      ) : null}
+
+      {paused || failed ? (
+        <View style={styles.previewBadgeWrap} pointerEvents="none">
+          <View style={styles.previewPlayCircle}>
+            <Ionicons name="play" size={26} color="#ffffff" style={{ marginLeft: 3 }} />
+          </View>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function OptionToggleRow({
+  title,
+  desc,
+  value,
+  onChange,
+}: {
+  title: string;
+  desc: string;
+  value: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <View style={styles.optionRow}>
+      <View style={styles.optionCopy}>
+        <Text style={styles.toggleLabel}>{title}</Text>
+        <Text style={styles.optionDesc}>{desc}</Text>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ false: "#27272a", true: "#ef4444" }}
+        thumbColor="#ffffff"
+      />
+    </View>
   );
 }
 
@@ -61,17 +183,41 @@ export default function PostScreen() {
   const [tab, setTab] = useState<"all" | "video" | "photo">("all");
   const [assets, setAssets] = useState<MediaLibrary.Asset[]>([]);
   const [loading, setLoading] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [selectMultiple, setSelectMultiple] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [step, setStep] = useState<"gallery" | "compose">("gallery");
   const [resolvedUri, setResolvedUri] = useState<string>("");
   const [resolvedAsset, setResolvedAsset] = useState<MediaLibrary.Asset | null>(null);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   // Compose state
   const [caption, setCaption] = useState("");
   const [category, setCategory] = useState("Art");
   const [visibility, setVisibility] = useState<"everyone" | "friends">("everyone");
   const [allowComments, setAllowComments] = useState(true);
+  const [highQuality, setHighQuality] = useState(true);
+  const [allowReuse, setAllowReuse] = useState(true);
+  const [allowVisualSearch, setAllowVisualSearch] = useState(true);
+  const [allowDownloads, setAllowDownloads] = useState(true);
+  const [audienceControl, setAudienceControl] = useState(false);
+  const [targetedCountries, setTargetedCountries] = useState<string[]>([]);
+  const [showCountries, setShowCountries] = useState(false);
+
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      () => setKeyboardOpen(true),
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => setKeyboardOpen(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const loadGallery = useCallback(async () => {
     setLoading(true);
@@ -115,20 +261,33 @@ export default function PostScreen() {
     }
   }
 
+  function toggleCountry(name: string) {
+    setTargetedCountries((prev) =>
+      prev.includes(name) ? prev.filter((c) => c !== name) : [...prev, name],
+    );
+  }
+
   async function handleNext() {
     const firstId = selectedIds[0];
-    if (!firstId) return;
+    if (!firstId || resolving) return;
     const asset = assets.find((a) => a.id === firstId);
     if (!asset) return;
 
-    let uri = asset.uri;
+    setResolving(true);
     try {
-      const info = await MediaLibrary.getAssetInfoAsync(asset.id);
-      if (info.localUri) uri = info.localUri;
-    } catch {}
-    setResolvedAsset(asset);
-    setResolvedUri(uri);
-    setStep("compose");
+      let uri = asset.uri;
+      try {
+        const info = await MediaLibrary.getAssetInfoAsync(asset.id, {
+          shouldDownloadFromNetwork: true,
+        });
+        if (info.localUri) uri = cleanLocalUri(info.localUri);
+      } catch {}
+      setResolvedAsset(asset);
+      setResolvedUri(uri);
+      setStep("compose");
+    } finally {
+      setResolving(false);
+    }
   }
 
   function handlePost() {
@@ -143,6 +302,12 @@ export default function PostScreen() {
       category,
       visibility,
       allowComments,
+      highQuality,
+      allowReuse,
+      allowVisualSearch,
+      allowDownloads,
+      audienceControl,
+      targetedCountries,
     });
     router.replace("/");
   }
@@ -159,15 +324,29 @@ export default function PostScreen() {
             <Ionicons name="chevron-back" size={26} color="#ffffff" />
           </Pressable>
           <Text style={styles.composeTitle}>New post</Text>
-          <View style={{ width: 26 }} />
+          {keyboardOpen ? (
+            <Pressable onPress={() => Keyboard.dismiss()} hitSlop={10}>
+              <Text style={styles.doneText}>Done</Text>
+            </Pressable>
+          ) : (
+            <View style={{ width: 38 }} />
+          )}
         </View>
 
-        <ScrollView contentContainerStyle={styles.composeScroll}>
+        <ScrollView
+          contentContainerStyle={styles.composeScroll}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
           <View style={styles.previewBox}>
             {isVideo ? (
-              <PreviewVideo uri={resolvedUri} />
+              <PreviewVideo uri={resolvedUri} posterUri={resolvedAsset.uri} />
             ) : (
-              <ExpoImage source={{ uri: resolvedUri }} style={styles.previewMedia} contentFit="contain" />
+              <ExpoImage
+                source={{ uri: resolvedAsset.uri || resolvedUri }}
+                style={styles.previewMedia}
+                contentFit="contain"
+              />
             )}
           </View>
 
@@ -182,7 +361,11 @@ export default function PostScreen() {
           />
 
           <Text style={styles.fieldLabel}>Category</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.catRow}
+          >
             {CATEGORIES.map((c) => {
               const active = category === c;
               return (
@@ -197,8 +380,15 @@ export default function PostScreen() {
             })}
           </ScrollView>
 
-          <View style={styles.toggleRow}>
-            <Text style={styles.toggleLabel}>Who can view</Text>
+          <View style={styles.divider} />
+
+          <View style={styles.optionRow}>
+            <View style={styles.optionCopy}>
+              <Text style={styles.toggleLabel}>Who can view</Text>
+              <Text style={styles.optionDesc}>
+                Choose whether everyone on Tiko or only friends can watch.
+              </Text>
+            </View>
             <View style={styles.visGroup}>
               <Pressable
                 style={[styles.visBtn, visibility === "everyone" && styles.visBtnActive]}
@@ -219,22 +409,113 @@ export default function PostScreen() {
             </View>
           </View>
 
-          <View style={styles.toggleRow}>
-            <Text style={styles.toggleLabel}>Allow comments</Text>
-            <Switch
-              value={allowComments}
-              onValueChange={setAllowComments}
-              trackColor={{ false: "#27272a", true: "#ef4444" }}
-              thumbColor="#ffffff"
+          <OptionToggleRow
+            title="Allow comments"
+            desc="Let viewers leave comments and replies on this post."
+            value={allowComments}
+            onChange={setAllowComments}
+          />
+
+          <OptionToggleRow
+            title="Upload in high quality"
+            desc="Keep sharper HD clarity when uploading. Uses a bit more data and takes slightly longer."
+            value={highQuality}
+            onChange={setHighQuality}
+          />
+
+          <OptionToggleRow
+            title="Allow reuse of content"
+            desc="Let other creators duet, stitch, or remix clips from this post."
+            value={allowReuse}
+            onChange={setAllowReuse}
+          />
+
+          <OptionToggleRow
+            title="Allow visual search"
+            desc="Let people discover your post when searching similar scenes or visuals."
+            value={allowVisualSearch}
+            onChange={setAllowVisualSearch}
+          />
+
+          <OptionToggleRow
+            title="Allow downloads"
+            desc="Let viewers save a copy of this video or photo to their device."
+            value={allowDownloads}
+            onChange={setAllowDownloads}
+          />
+
+          <OptionToggleRow
+            title="Audience control (18+)"
+            desc="Limit this post to viewers aged 18 and older only."
+            value={audienceControl}
+            onChange={setAudienceControl}
+          />
+
+          <View style={styles.divider} />
+
+          {/* Targeted Countries */}
+          <Pressable
+            style={styles.countriesHeader}
+            onPress={() => setShowCountries((v) => !v)}
+          >
+            <View style={styles.optionCopy}>
+              <Text style={styles.toggleLabel}>Select targeted countries</Text>
+              <Text style={styles.optionDesc}>
+                {targetedCountries.length > 0
+                  ? `Prioritizing: ${targetedCountries.join(", ")}`
+                  : "Worldwide — show your post to everyone, or tap to pick countries."}
+              </Text>
+            </View>
+            <Ionicons
+              name={showCountries ? "chevron-up" : "chevron-down"}
+              size={20}
+              color="#a1a1aa"
             />
-          </View>
+          </Pressable>
+
+          {showCountries ? (
+            <View style={styles.countryWrap}>
+              <Pressable
+                style={[
+                  styles.countryChip,
+                  targetedCountries.length === 0 && styles.countryChipActive,
+                ]}
+                onPress={() => setTargetedCountries([])}
+              >
+                <Text
+                  style={[
+                    styles.countryText,
+                    targetedCountries.length === 0 && styles.countryTextActive,
+                  ]}
+                >
+                  Worldwide
+                </Text>
+              </Pressable>
+              {COUNTRIES.map((c) => {
+                const active = targetedCountries.includes(c);
+                return (
+                  <Pressable
+                    key={c}
+                    style={[styles.countryChip, active && styles.countryChipActive]}
+                    onPress={() => toggleCountry(c)}
+                  >
+                    <Text style={[styles.countryText, active && styles.countryTextActive]}>
+                      {c}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
         </ScrollView>
 
-        <View style={[styles.composeFooter, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-          <Pressable style={styles.postBtn} onPress={handlePost}>
-            <Text style={styles.postBtnText}>Post</Text>
-          </Pressable>
-        </View>
+        {!keyboardOpen ? (
+          <View style={[styles.composeFooter, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+            <Pressable style={styles.postBtn} onPress={handlePost}>
+              <Text style={styles.postBtnText}>Post</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     );
   }
@@ -333,11 +614,15 @@ export default function PostScreen() {
         </Pressable>
 
         <Pressable
-          style={[styles.nextBtn, selectedIds.length === 0 && styles.nextBtnDisabled]}
-          disabled={selectedIds.length === 0}
+          style={[styles.nextBtn, (selectedIds.length === 0 || resolving) && styles.nextBtnDisabled]}
+          disabled={selectedIds.length === 0 || resolving}
           onPress={() => void handleNext()}
         >
-          <Text style={styles.nextBtnText}>Next</Text>
+          {resolving ? (
+            <ActivityIndicator color="#ffffff" size="small" />
+          ) : (
+            <Text style={styles.nextBtnText}>Next</Text>
+          )}
         </Pressable>
       </View>
     </View>
@@ -454,6 +739,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     paddingVertical: 11,
     borderRadius: 10,
+    minWidth: 88,
+    alignItems: "center",
   },
   nextBtnDisabled: { backgroundColor: "#27272a", opacity: 0.6 },
   nextBtnText: { color: "#ffffff", fontSize: 15, fontWeight: "700" },
@@ -466,17 +753,35 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   composeTitle: { color: "#ffffff", fontSize: 17, fontWeight: "700" },
-  composeScroll: { padding: 16, gap: 16, paddingBottom: 40 },
+  doneText: { color: "#ef4444", fontSize: 15, fontWeight: "700" },
+  composeScroll: { padding: 16, gap: 14, paddingBottom: 40 },
   previewBox: {
     width: "100%",
-    height: 280,
+    height: 240,
     borderRadius: 16,
     backgroundColor: "#111114",
     overflow: "hidden",
   },
   previewMedia: { width: "100%", height: "100%" },
+  previewBadgeWrap: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewPlayCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   captionInput: {
-    minHeight: 86,
+    minHeight: 82,
     borderRadius: 14,
     backgroundColor: "#18181b",
     color: "#ffffff",
@@ -497,13 +802,21 @@ const styles = StyleSheet.create({
   catChipActive: { backgroundColor: "#ffffff", borderColor: "#ffffff" },
   catText: { color: "#d4d4d8", fontSize: 13, fontWeight: "600" },
   catTextActive: { color: "#000000" },
-  toggleRow: {
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    marginVertical: 2,
+  },
+  optionRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 6,
+    gap: 12,
+    paddingVertical: 4,
   },
+  optionCopy: { flex: 1, gap: 2 },
   toggleLabel: { color: "#ffffff", fontSize: 15, fontWeight: "600" },
+  optionDesc: { color: "#71717a", fontSize: 12, lineHeight: 16 },
   visGroup: { flexDirection: "row", gap: 6 },
   visBtn: {
     paddingHorizontal: 12,
@@ -514,6 +827,25 @@ const styles = StyleSheet.create({
   visBtnActive: { backgroundColor: "#ffffff" },
   visText: { color: "#a1a1aa", fontSize: 13, fontWeight: "600" },
   visTextActive: { color: "#000000" },
+  countriesHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 4,
+  },
+  countryWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 4 },
+  countryChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.16)",
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    backgroundColor: "#111114",
+  },
+  countryChipActive: { backgroundColor: "#ef4444", borderColor: "#ef4444" },
+  countryText: { color: "#d4d4d8", fontSize: 13, fontWeight: "600" },
+  countryTextActive: { color: "#ffffff" },
   composeFooter: {
     paddingHorizontal: 16,
     paddingTop: 10,

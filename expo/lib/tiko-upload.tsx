@@ -25,6 +25,12 @@ type UploadCtx = {
     category: string;
     visibility?: "everyone" | "friends";
     allowComments?: boolean;
+    highQuality?: boolean;
+    allowReuse?: boolean;
+    allowVisualSearch?: boolean;
+    allowDownloads?: boolean;
+    audienceControl?: boolean;
+    targetedCountries?: string[];
   }) => void;
   dismissJob: (id: string) => void;
 };
@@ -44,6 +50,12 @@ export function TikoUploadProvider({ children }: { children: ReactNode }) {
       category: string;
       visibility?: "everyone" | "friends";
       allowComments?: boolean;
+      highQuality?: boolean;
+      allowReuse?: boolean;
+      allowVisualSearch?: boolean;
+      allowDownloads?: boolean;
+      audienceControl?: boolean;
+      targetedCountries?: string[];
     }) => {
       const id = `up_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       setJobs((prev) => [
@@ -80,6 +92,12 @@ export function TikoUploadProvider({ children }: { children: ReactNode }) {
             mediaType: input.mediaType,
             visibility: input.visibility ?? "everyone",
             allowComments: input.allowComments !== false,
+            highQuality: input.highQuality !== false,
+            allowReuse: input.allowReuse !== false,
+            allowVisualSearch: input.allowVisualSearch !== false,
+            allowDownloads: input.allowDownloads !== false,
+            audienceControl: Boolean(input.audienceControl),
+            targetedCountries: input.targetedCountries ?? [],
           });
           patch({ status: "done", progress: 100 });
           setCompletedVersion((v) => v + 1);
