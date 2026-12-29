@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TikoBottomNav } from "@/components/TikoBottomNav";
+import { VideoThumb } from "@/components/VideoThumb";
 import { API_BASE, type FeedVideo, resolveMediaUrl, tikoApi } from "@/lib/tiko-api";
 import { useTikoAuth } from "@/lib/tiko-auth";
 
@@ -198,17 +199,7 @@ export default function ProfileScreen() {
             contentContainerStyle={{ gap: 2 }}
             renderItem={({ item }) => (
               <Pressable style={styles.gridItem} onPress={() => router.replace("/")}>
-                {item.thumbnail_url || item.media_type === "image" ? (
-                  <Image
-                    source={{ uri: item.thumbnail_url || item.video_url }}
-                    style={styles.gridImg}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View style={styles.gridPlaceholder}>
-                    <Ionicons name="play" size={22} color="#a1a1aa" />
-                  </View>
-                )}
+                <VideoThumb item={item} />
               </Pressable>
             )}
           />

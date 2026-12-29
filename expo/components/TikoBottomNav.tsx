@@ -15,7 +15,7 @@ const ITEMS = [
   { href: "/account", label: "Me", icon: "person", iconOutline: "person-outline" },
 ] as const;
 
-export function TikoBottomNav() {
+export function TikoBottomNav({ overlay = false }: { overlay?: boolean }) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { user } = useTikoAuth();
@@ -37,6 +37,7 @@ export function TikoBottomNav() {
     <View
       style={[
         styles.bar,
+        overlay && styles.barOverlay,
         { paddingBottom: Math.max(insets.bottom, 6) },
       ]}
     >
@@ -52,7 +53,7 @@ export function TikoBottomNav() {
               <Ionicons
                 name={(active ? item.icon : item.iconOutline) as keyof typeof Ionicons.glyphMap}
                 size={item.href === "/post" ? 28 : 24}
-                color={active ? "#ffffff" : "#71717a"}
+                color={active ? "#ffffff" : "rgba(255,255,255,0.6)"}
               />
               {item.href === "/notifications" && unread > 0 ? (
                 <View style={styles.badge}>
@@ -76,6 +77,15 @@ const styles = StyleSheet.create({
     borderTopColor: "rgba(255,255,255,0.12)",
     paddingTop: 8,
   },
+  barOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    borderTopColor: "rgba(255,255,255,0.14)",
+    zIndex: 30,
+  },
   item: {
     flex: 1,
     alignItems: "center",
@@ -84,7 +94,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 10,
-    color: "#71717a",
+    color: "rgba(255,255,255,0.6)",
     fontWeight: "500",
   },
   labelActive: {

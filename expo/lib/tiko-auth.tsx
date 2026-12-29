@@ -13,6 +13,8 @@ export type TikoUser = {
   bio: string;
   onboarded: boolean;
   isPrivate?: boolean;
+  hasPassword?: boolean;
+  settings?: Record<string, unknown>;
 };
 
 type AuthCtx = {

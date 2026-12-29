@@ -1,8 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { Image as ExpoImage } from "expo-image";
+import * as MediaLibrary from "expo-media-library/legacy";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  Dimensions,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -19,9 +23,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TikoBottomNav } from "@/components/TikoBottomNav";
+import { VideoThumb } from "@/components/VideoThumb";
 import { API_BASE, type FeedVideo, resolveMediaUrl, tikoApi } from "@/lib/tiko-api";
 import { useTikoAuth } from "@/lib/tiko-auth";
 import { useTikoUpload } from "@/lib/tiko-upload";
+
+const { width: SCREEN_W } = Dimensions.get("window");
+const PICK_GAP = 2;
+const PICK_SIZE = (SCREEN_W - PICK_GAP * 2) / 3;
 
 type MeStats = {
   followers_count?: number;
@@ -33,6 +42,7 @@ type MeStats = {
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
   const { user, updateProfile } = useTikoAuth();
   const { jobs, completedVersion } = useTikoUpload();
   const [videos, setVideos] = useState<FeedVideo[]>([]);
@@ -44,6 +54,13 @@ export default function AccountScreen() {
   const [handle, setHandle] = useState(user?.handle || "");
   const [bio, setBio] = useState(user?.bio || "");
   const [saving, setSaving] = useState(false);
+
+  // In-app photo picker for Profile photo / Banner
+  const [permission, requestPermission] = MediaLibrary.usePermissions();
+  const [pickerTarget, setPickerTarget] = useState<"avatar" | "cover" | null>(null);
+  const [galleryPhotos, setGalleryPhotos] = useState<MediaLibrary.Asset[]>([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [uploadingField, setUploadingField] = useState<"avatar" | "cover" | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -63,6 +80,60 @@ export default function AccountScreen() {
   useEffect(() => {
     void load();
   }, [load, completedVersion]);
+
+  useEffect(() => {
+    if (edit === "1") {
+      setName(user?.name || "");
+      setHandle(user?.handle || "");
+      setBio(user?.bio || "");
+      setEditOpen(true);
+    }
+  }, [edit, user?.name, user?.handle, user?.bio]);
+
+  async function openPhotoPicker(target: "avatar" | "cover") {
+    setPickerTarget(target);
+    let granted = Boolean(permission?.granted);
+    if (!granted) {
+      const asked = await requestPermission();
+      granted = asked.granted;
+    }
+    if (!granted) {
+      Alert.alert("Photos permission needed", "Allow Photos access to pick an image.");
+      setPickerTarget(null);
+      return;
+    }
+    setGalleryLoading(true);
+    try {
+      const res = await MediaLibrary.getAssetsAsync({
+        mediaType: [MediaLibrary.MediaType.photo],
+        first: 60,
+        sortBy: [MediaLibrary.SortBy.creationTime],
+      });
+      setGalleryPhotos(res.assets);
+    } finally {
+      setGalleryLoading(false);
+    }
+  }
+
+  async function pickPhoto(asset: MediaLibrary.Asset) {
+    const target = pickerTarget;
+    if (!target) return;
+    setPickerTarget(null);
+    setUploadingField(target);
+    try {
+      let uri = asset.uri;
+      try {
+        const info = await MediaLibrary.getAssetInfoAsync(asset.id);
+        if (info.localUri) uri = info.localUri;
+      } catch {}
+      const uploaded = await tikoApi.uploadLocalMedia(uri, "image/jpeg", () => {});
+      await updateProfile(target === "avatar" ? { avatar: uploaded.url } : { cover: uploaded.url });
+    } catch {
+      Alert.alert("Upload failed", "Could not update image. Please try again.");
+    } finally {
+      setUploadingField(null);
+    }
+  }
 
   async function saveEdit() {
     setSaving(true);
@@ -194,17 +265,7 @@ export default function AccountScreen() {
             contentContainerStyle={{ gap: 2 }}
             renderItem={({ item }) => (
               <Pressable style={styles.gridItem} onPress={() => router.replace("/")}>
-                {item.thumbnail_url || item.media_type === "image" ? (
-                  <Image
-                    source={{ uri: item.thumbnail_url || item.video_url }}
-                    style={styles.gridImg}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View style={styles.gridPlaceholder}>
-                    <Ionicons name="play" size={22} color="#a1a1aa" />
-                  </View>
-                )}
+                <VideoThumb item={item} />
               </Pressable>
             )}
           />
@@ -213,7 +274,7 @@ export default function AccountScreen() {
 
       <TikoBottomNav />
 
-      {/* Edit Profile Modal */}
+      {/* Edit Profile Modal (with Profile Photo + Banner changer!) */}
       <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
@@ -227,7 +288,58 @@ export default function AccountScreen() {
                 <Ionicons name="close" size={24} color="#a1a1aa" />
               </Pressable>
             </View>
+
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
+              {/* Editable Banner & Avatar */}
+              <View style={styles.editMediaBox}>
+                <Pressable
+                  style={styles.editBannerBtn}
+                  onPress={() => void openPhotoPicker("cover")}
+                  disabled={uploadingField !== null}
+                >
+                  {cover ? (
+                    <Image source={{ uri: cover }} style={styles.editBannerImg} resizeMode="cover" />
+                  ) : (
+                    <View style={styles.editBannerEmpty} />
+                  )}
+                  <View style={styles.editBannerOverlay}>
+                    {uploadingField === "cover" ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <>
+                        <Ionicons name="camera-outline" size={16} color="#ffffff" />
+                        <Text style={styles.editMediaLabel}>Change banner</Text>
+                      </>
+                    )}
+                  </View>
+                </Pressable>
+
+                <Pressable
+                  style={styles.editAvatarBtn}
+                  onPress={() => void openPhotoPicker("avatar")}
+                  disabled={uploadingField !== null}
+                >
+                  {avatar ? (
+                    <Image source={{ uri: avatar }} style={styles.editAvatarImg} />
+                  ) : (
+                    <View style={[styles.editAvatarImg, styles.avatarFallback]}>
+                      <Text style={styles.editAvatarInitial}>
+                        {(user?.name || user?.handle || "U").slice(0, 1).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                  <View style={styles.editAvatarBadge}>
+                    {uploadingField === "avatar" ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <Ionicons name="camera" size={14} color="#ffffff" />
+                    )}
+                  </View>
+                </Pressable>
+              </View>
+
+              <Text style={styles.fieldHint}>Tap banner or photo to change</Text>
+
               <TextInput
                 style={styles.input}
                 placeholder="Display name"
@@ -257,6 +369,44 @@ export default function AccountScreen() {
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* In-app Photos Picker Modal for Avatar / Banner */}
+      <Modal
+        visible={pickerTarget !== null}
+        animationType="slide"
+        onRequestClose={() => setPickerTarget(null)}
+      >
+        <View style={[styles.pickerContainer, { paddingTop: Math.max(insets.top, 8) }]}>
+          <View style={styles.pickerHeader}>
+            <Pressable onPress={() => setPickerTarget(null)} hitSlop={10}>
+              <Ionicons name="close" size={26} color="#ffffff" />
+            </Pressable>
+            <Text style={styles.pickerTitle}>
+              {pickerTarget === "cover" ? "Choose banner" : "Choose profile photo"}
+            </Text>
+            <View style={{ width: 26 }} />
+          </View>
+
+          {galleryLoading ? (
+            <View style={styles.pickerCenter}>
+              <ActivityIndicator color="#ffffff" size="large" />
+            </View>
+          ) : (
+            <FlatList
+              data={galleryPhotos}
+              keyExtractor={(item) => item.id}
+              numColumns={3}
+              columnWrapperStyle={{ gap: PICK_GAP }}
+              contentContainerStyle={{ gap: PICK_GAP, paddingBottom: 24 }}
+              renderItem={({ item }) => (
+                <Pressable style={styles.pickCell} onPress={() => void pickPhoto(item)}>
+                  <ExpoImage source={{ uri: item.uri }} style={styles.pickImg} contentFit="cover" />
+                </Pressable>
+              )}
+            />
+          )}
+        </View>
       </Modal>
     </View>
   );
@@ -331,8 +481,6 @@ const styles = StyleSheet.create({
   postCta: { backgroundColor: "#ffffff", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999 },
   postCtaText: { color: "#000000", fontWeight: "700", fontSize: 14 },
   gridItem: { flex: 1 / 3, aspectRatio: 3 / 4, backgroundColor: "#18181b" },
-  gridImg: { width: "100%", height: "100%" },
-  gridPlaceholder: { flex: 1, alignItems: "center", justifyContent: "center" },
 
   modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
   modalSheet: {
@@ -341,9 +489,44 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 22,
     padding: 18,
     gap: 12,
+    maxHeight: "88%",
   },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   modalTitle: { color: "#ffffff", fontSize: 18, fontWeight: "700" },
+  editMediaBox: { position: "relative", paddingBottom: 32 },
+  editBannerBtn: { width: "100%", height: 100, borderRadius: 12, overflow: "hidden", backgroundColor: "#27272a" },
+  editBannerImg: { width: "100%", height: "100%" },
+  editBannerEmpty: { flex: 1, backgroundColor: "#27272a" },
+  editBannerOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.38)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  editMediaLabel: { color: "#ffffff", fontSize: 13, fontWeight: "600" },
+  editAvatarBtn: { position: "absolute", left: 14, bottom: 0 },
+  editAvatarImg: { width: 68, height: 68, borderRadius: 34, borderWidth: 3, borderColor: "#111114" },
+  editAvatarInitial: { color: "#ffffff", fontSize: 24, fontWeight: "800" },
+  editAvatarBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#ef4444",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#111114",
+  },
+  fieldHint: { color: "#71717a", fontSize: 12, marginTop: -6 },
   input: {
     height: 46,
     borderRadius: 12,
@@ -361,4 +544,19 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   saveBtnText: { color: "#000000", fontWeight: "700", fontSize: 15 },
+
+  pickerContainer: { flex: 1, backgroundColor: "#000000" },
+  pickerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(255,255,255,0.12)",
+  },
+  pickerTitle: { color: "#ffffff", fontSize: 17, fontWeight: "700" },
+  pickerCenter: { flex: 1, alignItems: "center", justifyContent: "center" },
+  pickCell: { width: PICK_SIZE, height: PICK_SIZE, backgroundColor: "#18181b" },
+  pickImg: { width: "100%", height: "100%" },
 });

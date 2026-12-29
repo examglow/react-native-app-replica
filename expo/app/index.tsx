@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -26,7 +26,7 @@ import { API_BASE, type CommentItem, type FeedVideo, resolveMediaUrl, tikoApi } 
 import { useTikoAuth } from "@/lib/tiko-auth";
 import { useTikoUpload } from "@/lib/tiko-upload";
 
-const { height: WINDOW_H } = Dimensions.get("window");
+const { height: SCREEN_H } = Dimensions.get("screen");
 
 type AlgoState = {
   moreTopics: string[];
@@ -53,6 +53,7 @@ function formatCount(n: number): string {
 function VideoSlide({
   item,
   height,
+  bottomInset,
   isActive,
   isOwn,
   onToggleLike,
@@ -63,6 +64,7 @@ function VideoSlide({
 }: {
   item: FeedVideo;
   height: number;
+  bottomInset: number;
   isActive: boolean;
   isOwn: boolean;
   onToggleLike: (v: FeedVideo) => void;
@@ -126,7 +128,7 @@ function VideoSlide({
       )}
 
       {/* Bottom-left creator handle + caption (no view count) */}
-      <View style={styles.metaCol} pointerEvents="box-none">
+      <View style={[styles.metaCol, { bottom: bottomInset }]} pointerEvents="box-none">
         <Pressable
           style={styles.authorRow}
           onPress={() => router.push(`/profile/${encodeURIComponent(item.creator_handle || item.creator_id)}`)}
@@ -150,7 +152,7 @@ function VideoSlide({
       </View>
 
       {/* Right actions rail */}
-      <View style={styles.actionsCol}>
+      <View style={[styles.actionsCol, { bottom: bottomInset + 2 }]}>
         {!isOwn ? (
           <Pressable style={styles.followBtn} onPress={() => onToggleFollow(item)}>
             <Ionicons
@@ -200,6 +202,7 @@ function VideoSlide({
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const { algo: algoParam } = useLocalSearchParams<{ algo?: string }>();
   const { user } = useTikoAuth();
   const { jobs, completedVersion, dismissJob } = useTikoUpload();
 
@@ -207,7 +210,8 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [feedHeight, setFeedHeight] = useState(Math.max(480, WINDOW_H - 72));
+  const [feedHeight, setFeedHeight] = useState(Math.max(480, SCREEN_H));
+  const navOverlayOffset = Math.max(insets.bottom, 6) + 70;
 
   // Algorithm slide-down modal
   const [algoOpen, setAlgoOpen] = useState(false);
@@ -247,6 +251,12 @@ export default function HomeScreen() {
     if (!user) return;
     void loadFeed();
   }, [user?.userId, completedVersion, loadFeed]);
+
+  useEffect(() => {
+    if (algoParam === "1" && user) {
+      void openAlgorithm();
+    }
+  }, [algoParam, user?.userId]);
 
   // Track views & watch time when active video changes
   useEffect(() => {
@@ -460,6 +470,7 @@ export default function HomeScreen() {
               <VideoSlide
                 item={item}
                 height={feedHeight}
+                bottomInset={navOverlayOffset}
                 isActive={index === activeIndex && !commentVideo && !algoOpen}
                 isOwn={item.creator_id === user?.userId}
                 onToggleLike={handleToggleLike}
@@ -512,7 +523,7 @@ export default function HomeScreen() {
         ) : null}
       </View>
 
-      <TikoBottomNav />
+      <TikoBottomNav overlay />
 
       {/* 80% Slide-down Algorithm Preferences Modal */}
       <Modal visible={algoOpen} transparent animationType="fade" onRequestClose={() => setAlgoOpen(false)}>

@@ -191,6 +191,40 @@ export const tikoApi = {
     return res.json().catch(() => ({ error: "Update failed" }));
   },
 
+  deleteMe: async () => {
+    const res = await fetch(`${API_BASE}/api/users/me`, {
+      method: "DELETE",
+      headers: await headers(),
+    });
+    return res.json().catch(() => ({ error: "Delete failed" }));
+  },
+
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const res = await fetch(`${API_BASE}/api/users/password`, {
+      method: "POST",
+      headers: await headers(),
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    return res.json().catch(() => ({ error: "Password update failed" }));
+  },
+
+  getBlocks: async () => {
+    const res = await fetch(`${API_BASE}/api/users/blocks`, {
+      headers: await headers(),
+    });
+    const rows = await res.json().catch(() => []);
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  toggleBlock: async (targetId: string, action: "block" | "unblock" = "unblock") => {
+    const res = await fetch(`${API_BASE}/api/users/blocks`, {
+      method: "POST",
+      headers: await headers(),
+      body: JSON.stringify({ targetId, action }),
+    });
+    return res.json().catch(() => ({}));
+  },
+
   upsertUser: async (data: Record<string, unknown>) => {
     const res = await fetch(`${API_BASE}/api/users/upsert`, {
       method: "POST",
