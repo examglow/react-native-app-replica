@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { BackButton, ProfileSkeleton, Screen, Verified } from "@/components/reelmark";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useUpload, type UploadJob } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
 const fmt = (n: number) =>
@@ -63,8 +64,20 @@ const TABS = [
   ["liked", "Liked"],
 ] as const;
 
-function VideoGrid({ videos, loading }: { videos: FeedVideo[]; loading: boolean }) {
-  if (loading) {
+function VideoGrid({
+  videos,
+  loading,
+  uploadJobs = [],
+  onRetryUpload,
+  onDismissUpload,
+}: {
+  videos: FeedVideo[];
+  loading: boolean;
+  uploadJobs?: UploadJob[];
+  onRetryUpload?: (id: string) => void;
+  onDismissUpload?: (id: string) => void;
+}) {
+  if (loading && uploadJobs.length === 0) {
     return (
       <div className="mt-1 grid grid-cols-3 gap-1">
         {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -73,11 +86,69 @@ function VideoGrid({ videos, loading }: { videos: FeedVideo[]; loading: boolean 
       </div>
     );
   }
-  if (videos.length === 0) {
+  if (videos.length === 0 && uploadJobs.length === 0) {
     return <p className="py-16 text-center text-[14px] text-zinc-500">Nothing here yet.</p>;
   }
   return (
     <div className="grid grid-cols-3 gap-1">
+      {uploadJobs.map((job) => {
+        const thumb = job.input.coverPreviewUrl || job.input.previewUrl;
+        const isImg = job.input.mediaType === "image";
+        return (
+          <div
+            key={job.id}
+            className="relative overflow-hidden rounded-sm bg-zinc-950"
+            style={{ aspectRatio: "9/16" }}
+          >
+            {thumb && (isImg || job.input.coverPreviewUrl) ? (
+              <img src={thumb} alt="" className="h-full w-full object-contain opacity-60" />
+            ) : (
+              <video src={job.input.previewUrl} muted playsInline className="h-full w-full object-contain opacity-60" />
+            )}
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 px-2 text-center">
+              {job.status === "error" ? (
+                <>
+                  <p className="text-[11px] font-semibold text-red-400">Failed</p>
+                  <button
+                    type="button"
+                    onClick={() => onRetryUpload?.(job.id)}
+                    className="mt-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-semibold text-white"
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDismissUpload?.(job.id)}
+                    className="mt-1 text-[10px] text-zinc-400"
+                  >
+                    Dismiss
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="text-[14px] font-bold text-white">{job.progress}%</span>
+                  <span className="mt-0.5 text-[10px] text-zinc-200">
+                    {job.status === "done"
+                      ? "Posted!"
+                      : job.status === "publishing"
+                        ? "Publishing…"
+                        : "Uploading…"}
+                  </span>
+                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/20">
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all duration-200",
+                        job.status === "done" ? "bg-green-500" : "bg-red-500",
+                      )}
+                      style={{ width: `${job.progress}%` }}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })}
       {videos.map((video) => {
         const isImg = video.media_type === "image";
         const hasValidThumb =
@@ -142,6 +213,7 @@ export function ProfileView({
   self?: boolean;
 }) {
   const auth = useAuth();
+  const upload = useUpload();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
@@ -255,7 +327,7 @@ export function ProfileView({
     return () => {
       active = false;
     };
-  }, [self, auth.user?.userId, dbUser?.id, tab, isActualSelf, loading]);
+  }, [self, auth.user?.userId, dbUser?.id, tab, isActualSelf, loading, upload.completedVersion]);
 
   if (loading) return <ProfileSkeleton />;
 
@@ -578,7 +650,13 @@ export function ProfileView({
           ))}
         </nav>
         <div className="pt-2 pb-6">
-          <VideoGrid videos={tab === "videos" ? videos : likedVideos} loading={videosLoading} />
+          <VideoGrid
+            videos={tab === "videos" ? videos : likedVideos}
+            loading={videosLoading}
+            uploadJobs={tab === "videos" && isActualSelf ? upload.jobs : []}
+            onRetryUpload={upload.retryUpload}
+            onDismissUpload={upload.dismissUpload}
+          />
         </div>
       </div>
 

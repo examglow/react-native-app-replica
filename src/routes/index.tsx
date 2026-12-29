@@ -21,6 +21,7 @@ import { BottomNav, FeedSkeleton } from "@/components/reelmark";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { readPreferences } from "@/lib/preferences";
+import { useUpload, type UploadJob } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -850,9 +851,107 @@ function VideoCard({
   );
 }
 
+// ── Floating upload progress card shown on Home until 100% published ─────────
+function UploadProgressBanner({
+  jobs,
+  onRetry,
+  onDismiss,
+}: {
+  jobs: UploadJob[];
+  onRetry: (id: string) => void;
+  onDismiss: (id: string) => void;
+}) {
+  if (jobs.length === 0) return null;
+  return (
+    <div
+      className="fixed left-1/2 z-40 w-full max-w-[406px] -translate-x-1/2 space-y-2 px-2"
+      style={{ top: "calc(2.5rem + env(safe-area-inset-top, 0px))" }}
+    >
+      {jobs.map((job) => {
+        const thumb = job.input.coverPreviewUrl || job.input.previewUrl;
+        const isImg = job.input.mediaType === "image";
+        return (
+          <div
+            key={job.id}
+            className="flex items-center gap-3 overflow-hidden rounded-2xl border border-white/15 bg-zinc-950/90 p-2.5 shadow-2xl backdrop-blur-xl"
+          >
+            <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-black">
+              {thumb && (isImg || job.input.coverPreviewUrl) ? (
+                <img src={thumb} alt="" className="size-full object-contain" />
+              ) : (
+                <video src={job.input.previewUrl} muted playsInline className="size-full object-contain" />
+              )}
+              {job.status !== "done" && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/45">
+                  <span className="text-[10px] font-bold text-white">{job.progress}%</span>
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-semibold text-white">
+                {job.input.title}
+              </p>
+              <p
+                className={cn(
+                  "text-[11px]",
+                  job.status === "error"
+                    ? "text-red-400"
+                    : job.status === "done"
+                      ? "text-green-400"
+                      : "text-zinc-400",
+                )}
+              >
+                {job.status === "uploading" && `Uploading… ${job.progress}%`}
+                {job.status === "publishing" && "Publishing post…"}
+                {job.status === "done" && "Posted!"}
+                {job.status === "error" && (job.error || "Upload failed")}
+              </p>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all duration-200",
+                    job.status === "error"
+                      ? "bg-red-500"
+                      : job.status === "done"
+                        ? "bg-green-500"
+                        : "bg-red-500",
+                  )}
+                  style={{ width: `${job.progress}%` }}
+                />
+              </div>
+            </div>
+
+            {job.status === "error" && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onRetry(job.id)}
+                  className="rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dismiss"
+                  onClick={() => onDismiss(job.id)}
+                  className="p-1 text-zinc-400"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Home ─────────────────────────────────────────────────────────────────────
 function Home() {
   const auth = useAuth();
+  const upload = useUpload();
   const { v: targetVideoId } = Route.useSearch();
 
   const [videos, setVideos] = useState<FeedVideo[]>([]);
@@ -874,10 +973,10 @@ function Home() {
     setShowDescriptions(prefs.showDescriptions);
   }, []);
 
-  // Load real user videos only
+  // Load real user videos only (and refresh whenever a background upload completes)
   useEffect(() => {
     if (auth.loading || !auth.user) return;
-    setLoading(true);
+    if (videos.length === 0) setLoading(true);
     api
       .initDb()
       .then(() => api.feed())
@@ -892,11 +991,14 @@ function Home() {
           }
         }
         setVideos(list);
-        setActiveIndex(0);
+        if (upload.completedVersion > 0 && !targetVideoId) {
+          setActiveIndex(0);
+          feedRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+        }
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [auth.loading, auth.user?.userId, targetVideoId]);
+  }, [auth.loading, auth.user?.userId, targetVideoId, upload.completedVersion]);
 
   // IntersectionObserver to track active card
   useEffect(() => {
@@ -923,7 +1025,12 @@ function Home() {
 
   if (loading) {
     return (
-      <div className="relative bg-black" style={{ height: "100dvh", overflow: "hidden" }}>
+      <div className="fixed inset-0 overflow-hidden bg-black">
+        <UploadProgressBanner
+          jobs={upload.jobs}
+          onRetry={upload.retryUpload}
+          onDismiss={upload.dismissUpload}
+        />
         <FeedSkeleton />
         <BottomNav />
       </div>
@@ -932,30 +1039,29 @@ function Home() {
 
   return (
     <div
-      className="relative"
+      className="fixed inset-0 overflow-hidden"
       style={{
-        height: "100dvh",
-        overflow: "hidden",
         backgroundColor: "var(--tiko-bg, #000000)",
       }}
     >
+      <UploadProgressBanner
+        jobs={upload.jobs}
+        onRetry={upload.retryUpload}
+        onDismiss={upload.dismissUpload}
+      />
       <div
-        className="mx-auto bg-black"
-        style={{ height: "100dvh", maxWidth: 430, overflow: "hidden" }}
+        className="mx-auto h-full bg-black"
+        style={{ maxWidth: 430, overflow: "hidden" }}
       >
         <div
           ref={feedRef}
           className={cn(
-            "snap-y snap-mandatory overscroll-none",
+            "h-full snap-y snap-mandatory overscroll-none",
             commentsOpenFor ? "overflow-y-hidden" : "overflow-y-scroll",
           )}
-          style={{ height: "100dvh" }}
         >
           {videos.length === 0 ? (
-            <div
-              className="flex flex-col items-center justify-center gap-4 px-8 text-center"
-              style={{ height: "100dvh" }}
-            >
+            <div className="flex h-full flex-col items-center justify-center gap-4 px-8 text-center">
               <img
                 src="/logo.png?v=2"
                 alt="Tiko"
@@ -974,7 +1080,7 @@ function Home() {
             </div>
           ) : (
             videos.map((video, i) => (
-              <div key={video.id} data-card="" style={{ height: "100dvh" }} className="snap-start">
+              <div key={video.id} data-card="" className="h-full snap-start">
                 <VideoCard
                   video={video}
                   active={i === activeIndex}

@@ -25,8 +25,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { HEADER_TOP_STYLE } from "@/components/reelmark";
-import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useUpload } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/post")({
@@ -365,9 +365,12 @@ function PostPreview({
   const primary = media[0];
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-black">
-      {/* Top bar */}
-      <div className="flex items-center justify-between px-4 pb-4" style={HEADER_TOP_STYLE}>
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-black" style={{ height: "100dvh" }}>
+      {/* Top bar — pushed up slightly */}
+      <div
+        className="flex shrink-0 items-center justify-between px-4 pb-2"
+        style={{ paddingTop: "calc(1.75rem + env(safe-area-inset-top, 0px))" }}
+      >
         <button type="button" aria-label="Close preview" onClick={onClose}>
           <X className="size-6 text-white" />
         </button>
@@ -381,8 +384,8 @@ function PostPreview({
         )}
       </div>
 
-      {/* Media — full natural shape */}
-      <div className="relative flex-1 overflow-hidden bg-black">
+      {/* Media centered cleanly in the middle of the screen */}
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-black">
         {isVideo && primary ? (
           <video
             src={primary}
@@ -390,15 +393,18 @@ function PostPreview({
             muted={muted}
             loop
             playsInline
-            className="absolute inset-0 h-full w-full object-contain"
+            className="max-h-full max-w-full object-contain"
           />
         ) : primary ? (
-          <img src={primary} alt="preview" className="absolute inset-0 h-full w-full object-contain" />
+          <img src={primary} alt="preview" className="max-h-full max-w-full object-contain" />
         ) : null}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
 
-        {/* Bottom-left info */}
-        <div className="pointer-events-none absolute right-20 bottom-6 left-4">
+        {/* Bottom-left info — pushed up nicely */}
+        <div
+          className="pointer-events-none absolute right-20 left-4"
+          style={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom, 0px))" }}
+        >
           <div className="flex items-center gap-2">
             {auth.user?.avatar ? (
               <img src={auth.user.avatar} alt="" className="size-8 rounded-full object-cover" />
@@ -417,8 +423,11 @@ function PostPreview({
           ) : null}
         </div>
 
-        {/* Right action column */}
-        <div className="absolute right-3 bottom-6 flex flex-col items-center gap-5">
+        {/* Right action column — pushed up nicely */}
+        <div
+          className="absolute right-3 flex flex-col items-center gap-5"
+          style={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom, 0px))" }}
+        >
           <button
             type="button"
             onClick={() => setLikedLocal((v) => !v)}
@@ -579,13 +588,16 @@ function CategoryRow({
 function PictureForm({
   file,
   previewUrl,
+  onHandOff,
   onBack,
 }: {
   file: File;
   previewUrl: string;
+  onHandOff: () => void;
   onBack: () => void;
 }) {
   const auth = useAuth();
+  const upload = useUpload();
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -598,8 +610,9 @@ function PictureForm({
   const [showPreview, setShowPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!auth.user) {
       toast("Please sign in to post");
       void navigate({ to: "/signin" });
@@ -610,28 +623,22 @@ function PictureForm({
       return;
     }
     setSubmitting(true);
-    try {
-      const uploaded = await api.uploadMedia(file);
-      const fullCaption = [caption.trim(), ...tags.map((t) => `#${t}`)].filter(Boolean).join(" ");
-      await api.createVideo({
-        title: caption.trim() || "Photo Post",
-        description: fullCaption,
-        videoUrl: uploaded.url,
-        thumbnailUrl: uploaded.url,
-        category,
-        mediaType: "image",
-        visibility: visibility === "Friends only" ? "friends" : "everyone",
-        allowComments,
-        allowReuse,
-        allowVisualSearch,
-      });
-      toast("Post shared!");
-      void navigate({ to: "/" });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to post. Try again.");
-    } finally {
-      setSubmitting(false);
-    }
+    const fullCaption = [caption.trim(), ...tags.map((t) => `#${t}`)].filter(Boolean).join(" ");
+    onHandOff();
+    upload.startUpload({
+      file,
+      previewUrl,
+      coverPreviewUrl: previewUrl,
+      title: caption.trim() || "Photo Post",
+      description: fullCaption,
+      category,
+      mediaType: "image",
+      visibility: visibility === "Friends only" ? "friends" : "everyone",
+      allowComments,
+      allowReuse,
+      allowVisualSearch,
+    });
+    void navigate({ to: "/" });
   };
 
   return (
@@ -736,13 +743,16 @@ function PictureForm({
 function VideoForm({
   file,
   videoPreviewUrl,
+  onHandOff,
   onBack,
 }: {
   file: File;
   videoPreviewUrl: string;
+  onHandOff: () => void;
   onBack: () => void;
 }) {
   const auth = useAuth();
+  const upload = useUpload();
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -760,7 +770,6 @@ function VideoForm({
   const [showPreview, setShowPreview] = useState(false);
   const [showCoverEditor, setShowCoverEditor] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [statusText, setStatusText] = useState("");
 
   // Selected cover (frame blob or uploaded image file)
   const [coverBlob, setCoverBlob] = useState<Blob | null>(null);
@@ -778,6 +787,7 @@ function VideoForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!auth.user) {
       toast("Please sign in to post");
       void navigate({ to: "/signin" });
@@ -789,60 +799,37 @@ function VideoForm({
     }
 
     setSubmitting(true);
-    try {
-      // 1. Capture cover blob if not yet captured
-      let finalCoverBlob = coverBlob;
-      if (!finalCoverBlob && videoRef.current) {
-        const shot = await captureVideoFrame(videoRef.current, 960);
-        if (shot) finalCoverBlob = shot.blob;
+    let finalCoverBlob = coverBlob;
+    let finalCoverPreview = coverPreviewUrl;
+    if (!finalCoverBlob && videoRef.current) {
+      const shot = await captureVideoFrame(videoRef.current, 960);
+      if (shot) {
+        finalCoverBlob = shot.blob;
+        finalCoverPreview = shot.dataUrl;
       }
-
-      // 2. Upload video permanently to PostgreSQL-backed media storage
-      setStatusText("Uploading video…");
-      const uploadedVideo = await api.uploadMedia(file);
-
-      // 3. Upload cover thumbnail permanently
-      let thumbnailUrl = "";
-      if (finalCoverBlob) {
-        setStatusText("Uploading cover…");
-        const uploadedCover = await api.uploadMedia(finalCoverBlob, "cover.jpg");
-        thumbnailUrl = uploadedCover.url;
-      }
-
-      // 4. Create the post record in PostgreSQL
-      setStatusText("Publishing…");
-      const fullCaption = [caption.trim(), ...tags.map((t) => `#${t}`)].filter(Boolean).join(" ");
-      await api.createVideo({
-        title: caption.trim() || "Untitled Video",
-        description: fullCaption,
-        videoUrl: uploadedVideo.url,
-        thumbnailUrl,
-        category,
-        mediaType: "video",
-        visibility: visibility === "Friends only" ? "friends" : "everyone",
-        allowComments,
-        allowReuse,
-        allowVisualSearch,
-        highQuality,
-        audienceControl,
-      });
-
-      // 5. Optional save copy to device
-      if (saveToDevice) {
-        const a = document.createElement("a");
-        a.href = videoPreviewUrl;
-        a.download = file.name || "tiko-video.mp4";
-        a.click();
-      }
-
-      toast("Video posted!");
-      void navigate({ to: "/" });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to post. Try again.");
-    } finally {
-      setSubmitting(false);
-      setStatusText("");
     }
+
+    const fullCaption = [caption.trim(), ...tags.map((t) => `#${t}`)].filter(Boolean).join(" ");
+    onHandOff();
+    upload.startUpload({
+      file,
+      coverBlob: finalCoverBlob,
+      previewUrl: videoPreviewUrl,
+      coverPreviewUrl: finalCoverPreview,
+      title: caption.trim() || "Untitled Video",
+      description: fullCaption,
+      category,
+      mediaType: "video",
+      visibility: visibility === "Friends only" ? "friends" : "everyone",
+      allowComments,
+      allowReuse,
+      allowVisualSearch,
+      highQuality,
+      audienceControl,
+      saveToDevice,
+    });
+    // Navigate immediately — user watches live 0→100% progress card on Home or Profile!
+    void navigate({ to: "/" });
   };
 
   return (
@@ -1021,7 +1008,7 @@ function VideoForm({
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-red-600 text-[16px] font-semibold text-white disabled:opacity-60"
           >
             {submitting && <Loader2 className="size-4 animate-spin" />}
-            {submitting ? statusText || "Posting…" : "Post"}
+            {submitting ? "Starting…" : "Post"}
           </button>
         </div>
       </form>
@@ -1045,6 +1032,7 @@ function PostPage() {
   const [step, setStep] = useState<Step>("permission");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
+  const handedOffRef = useRef(false);
 
   useEffect(() => {
     if (!auth.loading && !auth.user) {
@@ -1053,10 +1041,10 @@ function PostPage() {
     }
   }, [auth.loading, auth.user, navigate]);
 
-  // Revoke object URL on unmount to prevent memory leaks
+  // Revoke object URL on unmount only if NOT handed off to background upload manager
   useEffect(() => {
     return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (previewUrl && !handedOffRef.current) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
 
@@ -1068,7 +1056,8 @@ function PostPage() {
       toast.error("File is too large (max 50 MB).");
       return;
     }
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (previewUrl && !handedOffRef.current) URL.revokeObjectURL(previewUrl);
+    handedOffRef.current = false;
     const url = URL.createObjectURL(f);
     setSelectedFile(f);
     setPreviewUrl(url);
@@ -1099,6 +1088,7 @@ function PostPage() {
       <PictureForm
         file={selectedFile}
         previewUrl={previewUrl}
+        onHandOff={() => { handedOffRef.current = true; }}
         onBack={() => setStep("permission")}
       />
     );
@@ -1109,6 +1099,7 @@ function PostPage() {
       <VideoForm
         file={selectedFile}
         videoPreviewUrl={previewUrl}
+        onHandOff={() => { handedOffRef.current = true; }}
         onBack={() => setStep("permission")}
       />
     );

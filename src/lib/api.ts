@@ -134,6 +134,55 @@ export const api = {
     return data;
   },
 
+  uploadMediaWithProgress: (
+    file: File | Blob,
+    filename: string | undefined,
+    onProgress: (percent: number) => void,
+  ): Promise<{ url: string; id: string; mimeType: string }> => {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/media/upload");
+      xhr.setRequestHeader("x-user-id", getUserId());
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) {
+          onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+        }
+      };
+
+      xhr.onload = () => {
+        let data: { url?: string; id?: string; mimeType?: string; error?: string } = {};
+        try {
+          data = JSON.parse(xhr.responseText || "{}");
+        } catch {
+          // ignore
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && data?.url) {
+          onProgress(100);
+          resolve({
+            url: data.url,
+            id: data.id || "",
+            mimeType: data.mimeType || "",
+          });
+        } else {
+          reject(new Error(data?.error || `Upload failed (${xhr.status})`));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error("Network error during upload"));
+      xhr.ontimeout = () => reject(new Error("Upload timed out"));
+      xhr.timeout = 5 * 60 * 1000;
+
+      const formData = new FormData();
+      formData.append(
+        "file",
+        file,
+        filename || (file instanceof File ? file.name : "upload.bin"),
+      );
+      xhr.send(formData);
+    });
+  },
+
   createVideo: async (data: CreateVideoPayload) => {
     const res = await fetch("/api/videos/create", {
       method: "POST",

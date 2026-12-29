@@ -15,6 +15,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { StoreProvider } from "@/lib/store";
+import { UploadProvider } from "@/lib/upload";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -197,10 +198,12 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <AuthProvider>
         <StoreProvider>
-          <AuthGate>
-            <Outlet />
-          </AuthGate>
-          <Toaster position="top-center" theme="dark" />
+          <UploadProvider>
+            <AuthGate>
+              <Outlet />
+            </AuthGate>
+            <Toaster position="top-center" theme="dark" />
+          </UploadProvider>
         </StoreProvider>
       </AuthProvider>
     </QueryClientProvider>

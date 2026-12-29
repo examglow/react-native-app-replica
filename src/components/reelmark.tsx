@@ -48,12 +48,23 @@ const navItems = [
 export function BottomNav() {
   const { unread } = useStore();
   return (
-    <nav aria-label="Main" className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2">
+    <nav
+      aria-label="Main"
+      className="z-40"
+      style={{
+        position: "fixed",
+        left: "50%",
+        bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
+        transform: "translate3d(-50%, 0, 0)",
+        WebkitTransform: "translate3d(-50%, 0, 0)",
+        willChange: "transform",
+        maxWidth: "calc(100vw - 1.5rem)",
+      }}
+    >
       <div
-        className="flex items-center gap-1 rounded-full border border-white/10 bg-black/55 px-2 py-2 shadow-2xl backdrop-blur-2xl"
+        className="flex items-center gap-1 rounded-full border border-white/10 bg-black/65 px-2 py-2 shadow-2xl backdrop-blur-2xl"
         style={{
           WebkitBackdropFilter: "blur(24px)",
-          marginBottom: "env(safe-area-inset-bottom, 0px)",
         }}
       >
         {navItems.map(({ to, label, icon: Icon, fill }) => (
