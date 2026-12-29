@@ -15,16 +15,19 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const params = useGlobalSearchParams<{ add?: string }>();
   const isAuthScreen = pathname === "/signup" || pathname === "/signin";
+  const isOnboardingScreen = pathname === "/onboarding" || pathname === "/setup-profile";
   const isAddingAccount = params.add === "1";
 
   useEffect(() => {
     if (loading) return;
     if (!user && !isAuthScreen) {
       router.replace("/signup");
-    } else if (user && isAuthScreen && !isAddingAccount) {
+    } else if (user && !user.onboarded && !isOnboardingScreen && !isAddingAccount) {
+      router.replace("/onboarding");
+    } else if (user && user.onboarded && isAuthScreen && !isAddingAccount) {
       router.replace("/");
     }
-  }, [loading, user, isAuthScreen, isAddingAccount]);
+  }, [loading, user, isAuthScreen, isOnboardingScreen, isAddingAccount]);
 
   useEffect(() => {
     if (!user) return;

@@ -59,7 +59,7 @@ export default function SignUpScreen() {
     try {
       const res = await signUpWithEmail(clean);
       if (res.ok) {
-        router.replace("/");
+        router.replace(res.onboarded ? "/" : "/onboarding");
       } else {
         setError(res.error || "Could not create account.");
       }
@@ -84,7 +84,7 @@ export default function SignUpScreen() {
           const done = await signInWithOAuthSession(session);
           setBusy(false);
           if (done.ok) {
-            router.replace("/");
+            router.replace(done.onboarded ? "/" : "/onboarding");
             return;
           }
           setError(done.error || "Google sign-in failed.");

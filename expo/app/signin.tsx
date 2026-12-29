@@ -61,7 +61,7 @@ export default function SignInScreen() {
     try {
       const res = await signInWithEmail(clean, needsPassword ? password : undefined);
       if (res.ok) {
-        router.replace("/");
+        router.replace(res.onboarded ? "/" : "/onboarding");
       } else if (res.needsPassword) {
         setNeedsPassword(true);
         setError(res.error || "Enter your password to sign in.");
@@ -89,7 +89,7 @@ export default function SignInScreen() {
           const done = await signInWithOAuthSession(session);
           setBusy(false);
           if (done.ok) {
-            router.replace("/");
+            router.replace(done.onboarded ? "/" : "/onboarding");
             return;
           }
           setError(done.error || "Google sign-in failed.");

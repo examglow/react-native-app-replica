@@ -13,6 +13,7 @@ export type TikoUser = {
   avatar: string;
   cover: string;
   bio: string;
+  preferences?: string[];
   onboarded: boolean;
   isPrivate?: boolean;
   hasPassword?: boolean;
@@ -23,12 +24,14 @@ type AuthCtx = {
   user: TikoUser | null;
   savedAccounts: TikoUser[];
   loading: boolean;
-  signUpWithEmail: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  signUpWithEmail: (email: string) => Promise<{ ok: boolean; onboarded?: boolean; error?: string }>;
   signInWithEmail: (
     email: string,
     password?: string,
-  ) => Promise<{ ok: boolean; error?: string; needsPassword?: boolean }>;
-  signInWithOAuthSession: (encodedBase64: string) => Promise<{ ok: boolean; error?: string }>;
+  ) => Promise<{ ok: boolean; onboarded?: boolean; error?: string; needsPassword?: boolean }>;
+  signInWithOAuthSession: (
+    encodedBase64: string,
+  ) => Promise<{ ok: boolean; onboarded?: boolean; error?: string }>;
   switchAccount: (userId: string) => Promise<void>;
   removeSavedAccount: (userId: string) => Promise<void>;
   updateProfile: (fields: Partial<TikoUser>) => Promise<void>;
@@ -101,7 +104,7 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
     };
     if (existing?.ok && existing.user) {
       await save(existing.user);
-      return { ok: true };
+      return { ok: true, onboarded: Boolean(existing.user.onboarded) };
     }
     if (existing?.needsPassword) {
       return { ok: false, error: "Account exists. Please sign in with your password." };
@@ -115,10 +118,11 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
       avatar: "",
       cover: "",
       bio: "",
-      onboarded: true,
+      preferences: [],
+      onboarded: false,
     };
     const dbUser = (await tikoApi.upsertUser(draft)) as Partial<TikoUser> & { id?: string };
-    await save({
+    const savedUser: TikoUser = {
       ...draft,
       userId: dbUser?.id || draft.userId,
       name: dbUser?.name || draft.name,
@@ -126,8 +130,11 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
       avatar: dbUser?.avatar || "",
       cover: dbUser?.cover || "",
       bio: dbUser?.bio || "",
-    });
-    return { ok: true };
+      preferences: Array.isArray(dbUser?.preferences) ? dbUser.preferences : [],
+      onboarded: Boolean(dbUser?.onboarded),
+    };
+    await save(savedUser);
+    return { ok: true, onboarded: savedUser.onboarded };
   }
 
   async function signInWithEmail(email: string, password?: string) {
@@ -139,7 +146,7 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
     };
     if (res?.ok && res.user) {
       await save(res.user);
-      return { ok: true };
+      return { ok: true, onboarded: Boolean(res.user.onboarded) };
     }
     return {
       ok: false,
@@ -160,10 +167,11 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
         avatar: parsed.avatar || "",
         cover: parsed.cover || "",
         bio: parsed.bio || "",
-        onboarded: true,
+        preferences: [],
+        onboarded: false,
       };
       const dbUser = (await tikoApi.upsertUser(draft)) as Partial<TikoUser> & { id?: string };
-      await save({
+      const savedUser: TikoUser = {
         ...draft,
         userId: dbUser?.id || draft.userId,
         name: dbUser?.name || draft.name,
@@ -171,8 +179,11 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
         avatar: dbUser?.avatar || draft.avatar,
         cover: dbUser?.cover || draft.cover,
         bio: dbUser?.bio || draft.bio,
-      });
-      return { ok: true };
+        preferences: Array.isArray(dbUser?.preferences) ? dbUser.preferences : [],
+        onboarded: Boolean(dbUser?.onboarded),
+      };
+      await save(savedUser);
+      return { ok: true, onboarded: savedUser.onboarded };
     } catch {
       return { ok: false, error: "Could not complete Google sign-in." };
     }
