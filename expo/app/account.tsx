@@ -5,7 +5,9 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -213,7 +215,11 @@ export default function AccountScreen() {
 
       {/* Edit Profile Modal */}
       <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <Pressable style={{ flex: 1 }} onPress={() => setEditOpen(false)} />
           <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 20) }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Edit profile</Text>
@@ -221,34 +227,36 @@ export default function AccountScreen() {
                 <Ionicons name="close" size={24} color="#a1a1aa" />
               </Pressable>
             </View>
-            <TextInput
-              style={styles.input}
-              placeholder="Display name"
-              placeholderTextColor="#71717a"
-              value={name}
-              onChangeText={setName}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Username"
-              placeholderTextColor="#71717a"
-              autoCapitalize="none"
-              value={handle}
-              onChangeText={setHandle}
-            />
-            <TextInput
-              style={[styles.input, { height: 84, textAlignVertical: "top", paddingTop: 12 }]}
-              placeholder="Bio"
-              placeholderTextColor="#71717a"
-              multiline
-              value={bio}
-              onChangeText={setBio}
-            />
-            <Pressable style={styles.saveBtn} onPress={() => void saveEdit()} disabled={saving}>
-              <Text style={styles.saveBtnText}>{saving ? "Saving..." : "Save changes"}</Text>
-            </Pressable>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
+              <TextInput
+                style={styles.input}
+                placeholder="Display name"
+                placeholderTextColor="#71717a"
+                value={name}
+                onChangeText={setName}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Username"
+                placeholderTextColor="#71717a"
+                autoCapitalize="none"
+                value={handle}
+                onChangeText={setHandle}
+              />
+              <TextInput
+                style={[styles.input, { height: 84, textAlignVertical: "top", paddingTop: 12 }]}
+                placeholder="Bio"
+                placeholderTextColor="#71717a"
+                multiline
+                value={bio}
+                onChangeText={setBio}
+              />
+              <Pressable style={styles.saveBtn} onPress={() => void saveEdit()} disabled={saving}>
+                <Text style={styles.saveBtnText}>{saving ? "Saving..." : "Save changes"}</Text>
+              </Pressable>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
