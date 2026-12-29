@@ -1,19 +1,25 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   Bookmark,
+  Camera,
+  Check,
   ChevronDown,
   Eye,
   Film,
+  FolderOpen,
   Hash,
   Heart,
   Image as ImageIcon,
   Loader2,
   MessageCircle,
+  Play,
+  Plus,
   RefreshCw,
   ScanSearch,
   Shield,
   Smartphone,
   Share2,
+  Trash2,
   Upload,
   Users,
   Video,
@@ -25,6 +31,12 @@ import { toast } from "sonner";
 import { HEADER_TOP_STYLE } from "@/components/reelmark";
 import { useAuth } from "@/lib/auth";
 import { deleteDraft, getDraft, listDrafts, saveDraft, type PostDraft } from "@/lib/drafts";
+import {
+  addFilesToGallery,
+  deleteGalleryItem,
+  listGalleryItems,
+  type GalleryItem,
+} from "@/lib/gallery";
 import { useUpload } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
@@ -1106,10 +1118,18 @@ function VideoForm({
   );
 }
 
-// ── Main PostPage ────────────────────────────────────────────────────────────
-type Step = "permission" | "picture-form" | "video-form";
+// ── Main PostPage (One-time Allow Access → Full In-App Gallery) ──────────────
+type Step = "permission" | "gallery" | "picture-form" | "video-form";
+type GalleryFilter = "all" | "videos" | "photos" | "drafts";
 
 const PERMISSION_KEY = "tiko_media_access_granted";
+
+function fmtDuration(sec?: number): string {
+  if (!sec || !Number.isFinite(sec) || sec <= 0) return "";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
 
 function PostPage() {
   const auth = useAuth();
@@ -1117,28 +1137,69 @@ function PostPage() {
   const { draft: draftId } = Route.useSearch();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const alreadyGranted =
-    typeof window !== "undefined" && localStorage.getItem(PERMISSION_KEY) === "1";
+  const [permissionGranted, setPermissionGranted] = useState<boolean>(() =>
+    typeof window !== "undefined" ? localStorage.getItem(PERMISSION_KEY) === "1" : false,
+  );
+  const [step, setStep] = useState<Step>(() => {
+    if (typeof window !== "undefined" && localStorage.getItem(PERMISSION_KEY) === "1") {
+      return "gallery";
+    }
+    return "permission";
+  });
 
-  const [step, setStep] = useState<Step>("permission");
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [drafts, setDrafts] = useState<PostDraft[]>([]);
+  const [filter, setFilter] = useState<GalleryFilter>("all");
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [activeDraft, setActiveDraft] = useState<PostDraft | null>(null);
-  const [drafts, setDrafts] = useState<PostDraft[]>([]);
+  const [importing, setImporting] = useState(false);
+  const [loadingGallery, setLoadingGallery] = useState(true);
   const handedOffRef = useRef(false);
+
+  const supportsFolderPicker =
+    typeof window !== "undefined" && "showDirectoryPicker" in window;
 
   useEffect(() => {
     if (!auth.loading && !auth.user) {
-      toast("Sign in to post videos");
       void navigate({ to: "/signin" });
     }
   }, [auth.loading, auth.user, navigate]);
 
-  // Load saved drafts list for quick access on the post screen
+  // Load persisted in-app gallery + drafts immediately
   useEffect(() => {
     if (!auth.user?.userId) return;
+    let active = true;
+    setLoadingGallery(true);
+    Promise.all([listGalleryItems(auth.user.userId), listDrafts(auth.user.userId)])
+      .then(([gItems, dItems]) => {
+        if (!active) return;
+        setGalleryItems(gItems);
+        setDrafts(dItems);
+        // Auto-select the most recent gallery item so live preview is immediately visible
+        if (gItems.length > 0 && !selectedItemId && !draftId) {
+          const first = gItems[0]!;
+          setSelectedItemId(first.id);
+          const f = new File([first.blob], first.name, { type: first.type });
+          setSelectedFile(f);
+          setPreviewUrl(URL.createObjectURL(f));
+        }
+        setLoadingGallery(false);
+      })
+      .catch(() => {
+        if (active) setLoadingGallery(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [auth.user?.userId]);
+
+  // Refresh drafts whenever returning to gallery
+  useEffect(() => {
+    if (step !== "gallery" || !auth.user?.userId) return;
     listDrafts(auth.user.userId).then(setDrafts);
-  }, [auth.user?.userId, step]);
+  }, [step, auth.user?.userId]);
 
   // Load specific draft when navigated from Profile Drafts tab (/post?draft=...)
   useEffect(() => {
@@ -1154,6 +1215,23 @@ function PostPage() {
     });
   }, [draftId]);
 
+  // Revoke object URL on unmount only if NOT handed off to background upload manager
+  useEffect(() => {
+    return () => {
+      if (previewUrl && !handedOffRef.current) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const selectGalleryItem = (item: GalleryItem) => {
+    if (previewUrl && !handedOffRef.current) URL.revokeObjectURL(previewUrl);
+    handedOffRef.current = false;
+    setActiveDraft(null);
+    const f = new File([item.blob], item.name, { type: item.type });
+    setSelectedItemId(item.id);
+    setSelectedFile(f);
+    setPreviewUrl(URL.createObjectURL(f));
+  };
+
   const openDraftItem = (d: PostDraft) => {
     const reconstructed = new File([d.fileBlob], d.fileName, { type: d.fileType });
     if (previewUrl && !handedOffRef.current) URL.revokeObjectURL(previewUrl);
@@ -1164,37 +1242,94 @@ function PostPage() {
     setStep(d.mediaType === "video" ? "video-form" : "picture-form");
   };
 
-  // Revoke object URL on unmount only if NOT handed off to background upload manager
-  useEffect(() => {
-    return () => {
-      if (previewUrl && !handedOffRef.current) URL.revokeObjectURL(previewUrl);
-    };
-  }, [previewUrl]);
+  const importFiles = async (fileList: File[]) => {
+    if (fileList.length === 0) return;
+    const valid = fileList.filter(
+      (f) =>
+        (f.type.startsWith("video/") || f.type.startsWith("image/")) &&
+        f.size <= MAX_UPLOAD_BYTES,
+    );
+    const tooLarge = fileList.some((f) => f.size > MAX_UPLOAD_BYTES);
+    if (tooLarge) {
+      toast.error("Some files exceeded 50 MB and were skipped.");
+    }
+    if (valid.length === 0) return;
+
+    setImporting(true);
+    const uid = auth.user?.userId || "";
+    const added = await addFilesToGallery(uid, valid);
+    setImporting(false);
+
+    if (added.length > 0) {
+      setGalleryItems((prev) => [...added, ...prev]);
+      selectGalleryItem(added[0]!);
+      setStep("gallery");
+      if (filter === "drafts") setFilter("all");
+    }
+  };
 
   const onFilesChosen = (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const f = files[0];
-    if (!f) return;
-    if (f.size > MAX_UPLOAD_BYTES) {
-      toast.error("File is too large (max 50 MB).");
-      return;
-    }
-    if (previewUrl && !handedOffRef.current) URL.revokeObjectURL(previewUrl);
-    handedOffRef.current = false;
-    setActiveDraft(null);
-    const url = URL.createObjectURL(f);
-    setSelectedFile(f);
-    setPreviewUrl(url);
-    if (f.type.startsWith("video/")) {
-      setStep("video-form");
-    } else {
-      setStep("picture-form");
+    void importFiles(Array.from(files));
+  };
+
+  const handleConnectFolder = async () => {
+    try {
+      const picker = (window as unknown as {
+        showDirectoryPicker: () => Promise<FileSystemDirectoryHandle>;
+      }).showDirectoryPicker;
+      const dirHandle = await picker();
+      const collected: File[] = [];
+      for await (const [, handle] of (dirHandle as unknown as {
+        entries: () => AsyncIterable<[string, FileSystemHandle]>;
+      }).entries()) {
+        if (handle.kind === "file") {
+          const file = await (handle as FileSystemFileHandle).getFile();
+          if (file.type.startsWith("video/") || file.type.startsWith("image/")) {
+            collected.push(file);
+            if (collected.length >= 60) break;
+          }
+        }
+      }
+      if (collected.length > 0) {
+        await importFiles(collected);
+      } else {
+        toast("No photos or videos found in that folder");
+      }
+    } catch {
+      // User cancelled picker
     }
   };
 
   const handleAllow = () => {
     localStorage.setItem(PERMISSION_KEY, "1");
+    setPermissionGranted(true);
+    setStep("gallery");
     fileRef.current?.click();
+  };
+
+  const handleDeleteGalleryItem = async (id: string) => {
+    await deleteGalleryItem(id);
+    setGalleryItems((prev) => {
+      const next = prev.filter((x) => x.id !== id);
+      if (selectedItemId === id) {
+        if (next[0]) selectGalleryItem(next[0]);
+        else {
+          setSelectedItemId(null);
+          setSelectedFile(null);
+          setPreviewUrl("");
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleNext = () => {
+    if (!selectedFile) {
+      fileRef.current?.click();
+      return;
+    }
+    setStep(selectedFile.type.startsWith("video/") ? "video-form" : "picture-form");
   };
 
   const fileInput = (
@@ -1202,8 +1337,12 @@ function PostPage() {
       ref={fileRef}
       type="file"
       accept="video/*,image/*"
+      multiple
       className="hidden"
-      onChange={(e) => onFilesChosen(e.target.files)}
+      onChange={(e) => {
+        onFilesChosen(e.target.files);
+        e.target.value = "";
+      }}
     />
   );
 
@@ -1214,7 +1353,7 @@ function PostPage() {
         previewUrl={previewUrl}
         initialDraft={activeDraft}
         onHandOff={() => { handedOffRef.current = true; }}
-        onBack={() => { setActiveDraft(null); setStep("permission"); }}
+        onBack={() => { setActiveDraft(null); setStep(permissionGranted ? "gallery" : "permission"); }}
       />
     );
   }
@@ -1226,103 +1365,295 @@ function PostPage() {
         videoPreviewUrl={previewUrl}
         initialDraft={activeDraft}
         onHandOff={() => { handedOffRef.current = true; }}
-        onBack={() => { setActiveDraft(null); setStep("permission"); }}
+        onBack={() => { setActiveDraft(null); setStep(permissionGranted ? "gallery" : "permission"); }}
       />
     );
   }
 
-  if (alreadyGranted) {
+  // First time ONLY — ask once, never again!
+  if (step === "permission" && !permissionGranted) {
     return (
-      <div className="mx-auto flex min-h-screen max-w-[430px] flex-col items-center justify-center gap-4 bg-black px-8 text-center">
+      <div className="relative mx-auto flex min-h-screen max-w-[430px] flex-col bg-black">
         {fileInput}
-        <div className="mb-2 flex items-center justify-center gap-4">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-zinc-900">
-            <Video className="size-7 text-white" />
+        <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
+          <div className="mb-6 flex items-center justify-center gap-4">
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-zinc-800">
+              <ImageIcon className="size-7 text-white" />
+            </div>
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-zinc-800">
+              <Video className="size-7 text-white" />
+            </div>
           </div>
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-zinc-900">
-            <ImageIcon className="size-7 text-white" />
-          </div>
+          <h2 className="text-[20px] font-bold text-white">Allow Gallery Access</h2>
+          <p className="mt-3 text-[14px] leading-relaxed text-zinc-400">
+            Allow once to open your in-app gallery. You can select photos and videos anytime without being asked again.
+          </p>
+          <button
+            type="button"
+            onClick={handleAllow}
+            className="mt-8 h-12 w-full rounded-xl bg-red-600 text-[16px] font-semibold text-white"
+          >
+            Allow Access
+          </button>
+          <button
+            type="button"
+            onClick={() => void navigate({ to: "/" })}
+            className="mt-3 text-[14px] text-zinc-500"
+          >
+            Not now
+          </button>
         </div>
-        <h2 className="text-[20px] font-bold text-white">Create a post</h2>
-        <p className="text-[13px] text-zinc-400">
-          Pick a video or photo from your device (up to 50 MB). Any shape works — portrait, square, or landscape.
-        </p>
+      </div>
+    );
+  }
+
+  const visibleGallery =
+    filter === "videos"
+      ? galleryItems.filter((i) => i.mediaType === "video")
+      : filter === "photos"
+        ? galleryItems.filter((i) => i.mediaType === "image")
+        : galleryItems;
+
+  // Full In-App Gallery Picker (top live preview + bottom 3-column grid)
+  return (
+    <div
+      className="fixed inset-0 mx-auto flex max-w-[430px] flex-col bg-black"
+      style={{ height: "100dvh" }}
+    >
+      {fileInput}
+
+      {/* Header */}
+      <header
+        className="flex shrink-0 items-center justify-between border-b border-zinc-900 px-4 pb-3"
+        style={{ paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))" }}
+      >
         <button
           type="button"
-          onClick={() => fileRef.current?.click()}
-          className="mt-4 h-12 w-full rounded-xl bg-red-600 text-[16px] font-semibold text-white"
+          aria-label="Close"
+          onClick={() => void navigate({ to: "/" })}
+          className="text-white"
         >
-          Choose Video or Photo
+          <X className="size-6" />
         </button>
+        <span className="text-[16px] font-semibold text-white">New post</span>
+        <button
+          type="button"
+          disabled={!selectedFile}
+          onClick={handleNext}
+          className="text-[15px] font-semibold text-red-500 disabled:text-zinc-600"
+        >
+          Next
+        </button>
+      </header>
 
-        {drafts.length > 0 && (
-          <div className="mt-4 w-full text-left">
-            <p className="mb-2 text-[12px] font-semibold text-zinc-400">Saved Drafts ({drafts.length})</p>
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+      {/* Top Live Preview (full natural ratio!) */}
+      <div className="relative flex h-[40%] shrink-0 items-center justify-center overflow-hidden bg-zinc-950">
+        {importing ? (
+          <div className="flex flex-col items-center gap-2 text-zinc-400">
+            <Loader2 className="size-6 animate-spin text-white" />
+            <span className="text-[13px]">Loading into gallery…</span>
+          </div>
+        ) : previewUrl && selectedFile ? (
+          selectedFile.type.startsWith("video/") ? (
+            <video
+              key={previewUrl}
+              src={previewUrl}
+              muted
+              autoPlay
+              loop
+              playsInline
+              className="max-h-full max-w-full object-contain"
+            />
+          ) : (
+            <img
+              src={previewUrl}
+              alt="Selected"
+              className="max-h-full max-w-full object-contain"
+            />
+          )
+        ) : (
+          <div className="flex flex-col items-center gap-3 px-8 text-center">
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-zinc-900">
+              <ImageIcon className="size-7 text-zinc-500" />
+            </div>
+            <p className="text-[14px] font-medium text-white">Your gallery is ready</p>
+            <p className="text-[12px] text-zinc-500">
+              Tap + below to add photos or videos from your phone. They stay here for quick posting.
+            </p>
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="rounded-full bg-red-600 px-5 py-2 text-[13px] font-semibold text-white"
+            >
+              Add from phone
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Filter Toolbar */}
+      <div className="flex shrink-0 items-center justify-between border-y border-zinc-900 bg-black px-3 py-2">
+        <div className="flex items-center gap-1">
+          {(
+            [
+              ["all", "All"],
+              ["videos", "Videos"],
+              ["photos", "Photos"],
+              ["drafts", drafts.length > 0 ? `Drafts (${drafts.length})` : "Drafts"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                filter === key ? "bg-zinc-800 text-white" : "text-zinc-500 hover:text-zinc-200",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {supportsFolderPicker && (
+            <button
+              type="button"
+              aria-label="Import folder"
+              onClick={handleConnectFolder}
+              className="flex size-8 items-center justify-center rounded-full bg-zinc-900 text-zinc-300"
+            >
+              <FolderOpen className="size-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Add photos or videos"
+            onClick={() => fileRef.current?.click()}
+            className="flex size-8 items-center justify-center rounded-full bg-zinc-900 text-white"
+          >
+            <Camera className="size-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom 3-column Gallery Grid */}
+      <div
+        className="min-h-0 flex-1 overflow-y-auto bg-black p-0.5"
+        style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
+      >
+        {filter === "drafts" ? (
+          drafts.length === 0 ? (
+            <p className="py-16 text-center text-[13px] text-zinc-500">No drafts saved yet.</p>
+          ) : (
+            <div className="grid grid-cols-3 gap-0.5">
               {drafts.map((d) => (
                 <button
                   key={d.id}
                   type="button"
                   onClick={() => openDraftItem(d)}
-                  className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950"
+                  className="relative aspect-square overflow-hidden bg-zinc-950"
                 >
                   {d.coverDataUrl ? (
-                    <img src={d.coverDataUrl} alt="" className="size-full object-contain" />
+                    <img src={d.coverDataUrl} alt="" className="size-full object-cover" />
                   ) : (
-                    <span className="flex size-full items-center justify-center text-[10px] text-zinc-400">
+                    <span className="flex size-full items-center justify-center text-[11px] text-zinc-400">
                       {d.mediaType === "video" ? "Video" : "Photo"}
                     </span>
                   )}
-                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 py-0.5 text-[9px] text-white">
-                    {d.caption || "Draft"}
+                  <span className="absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                    DRAFT
                   </span>
+                  {d.caption && (
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 py-0.5 text-[10px] text-white">
+                      {d.caption}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
+          )
+        ) : (
+          <div className="grid grid-cols-3 gap-0.5">
+            {/* Tile 1: Add more from phone */}
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="flex aspect-square flex-col items-center justify-center gap-1.5 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+            >
+              <Plus className="size-7" />
+              <span className="text-[11px] font-medium">Add media</span>
+            </button>
+
+            {loadingGallery ? (
+              Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="aspect-square animate-pulse bg-zinc-900" />
+              ))
+            ) : (
+              visibleGallery.map((item) => {
+                const isSelected = selectedItemId === item.id;
+                const dur = fmtDuration(item.durationSec);
+                return (
+                  <div
+                    key={item.id}
+                    className={cn(
+                      "group relative aspect-square overflow-hidden bg-zinc-950",
+                      isSelected && "ring-2 ring-inset ring-red-500",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => selectGalleryItem(item)}
+                      className="block size-full"
+                    >
+                      {item.thumbUrl ? (
+                        <img
+                          src={item.thumbUrl}
+                          alt={item.name}
+                          className={cn(
+                            "size-full object-cover transition-opacity",
+                            isSelected && "opacity-75",
+                          )}
+                        />
+                      ) : (
+                        <span className="flex size-full items-center justify-center bg-zinc-900 text-zinc-500">
+                          {item.mediaType === "video" ? (
+                            <Video className="size-6" />
+                          ) : (
+                            <ImageIcon className="size-6" />
+                          )}
+                        </span>
+                      )}
+                      {item.mediaType === "video" && (
+                        <span className="pointer-events-none absolute right-1 bottom-1 inline-flex items-center gap-0.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                          <Play className="size-2.5 fill-white" />
+                          {dur || ""}
+                        </span>
+                      )}
+                      {isSelected && (
+                        <span className="pointer-events-none absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-red-600 text-white">
+                          <Check className="size-3" strokeWidth={3} />
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Remove from gallery"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleDeleteGalleryItem(item.id);
+                      }}
+                      className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-black/70 text-zinc-300 opacity-80 hover:text-red-400"
+                    >
+                      <Trash2 className="size-3" />
+                    </button>
+                  </div>
+                );
+              })
+            )}
           </div>
         )}
-
-        <button
-          type="button"
-          onClick={() => void navigate({ to: "/" })}
-          className="mt-2 text-[14px] text-zinc-500"
-        >
-          Cancel
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative mx-auto flex min-h-screen max-w-[430px] flex-col bg-black">
-      {fileInput}
-      <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-        <div className="mb-6 flex items-center justify-center gap-4">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-zinc-800">
-            <ImageIcon className="size-7 text-white" />
-          </div>
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-zinc-800">
-            <Video className="size-7 text-white" />
-          </div>
-        </div>
-        <h2 className="text-[20px] font-bold text-white">Allow Access</h2>
-        <p className="mt-3 text-[14px] leading-relaxed text-zinc-400">
-          Tiko needs access to your photos and videos to let you create posts.
-        </p>
-        <button
-          type="button"
-          onClick={handleAllow}
-          className="mt-8 h-12 w-full rounded-xl bg-red-600 text-[16px] font-semibold text-white"
-        >
-          Allow Access
-        </button>
-        <button
-          type="button"
-          onClick={() => void navigate({ to: "/" })}
-          className="mt-3 text-[14px] text-zinc-500"
-        >
-          Not now
-        </button>
       </div>
     </div>
   );
