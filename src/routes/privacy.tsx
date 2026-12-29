@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 export const Route = createFileRoute("/privacy")({
@@ -9,10 +9,18 @@ export const Route = createFileRoute("/privacy")({
 function PrivacyPage() {
   return (
     <div className="min-h-screen bg-black text-white" style={{ maxWidth: 430, margin: "0 auto" }}>
-      <header className="flex items-center gap-3 px-4 pt-10 pb-6 sticky top-0 bg-black/95 backdrop-blur-sm border-b border-zinc-900">
-        <Link to="/signup" className="flex size-9 items-center justify-center rounded-full bg-zinc-900">
+      <header
+        className="sticky top-0 flex items-center gap-3 border-b border-zinc-900 bg-black/95 px-4 pb-4 backdrop-blur-sm"
+        style={{ paddingTop: "calc(2.75rem + env(safe-area-inset-top, 0px))" }}
+      >
+        <button
+          type="button"
+          onClick={() => window.history.back()}
+          aria-label="Back"
+          className="flex size-9 items-center justify-center rounded-full bg-zinc-900"
+        >
           <ArrowLeft className="size-5 text-white" />
-        </Link>
+        </button>
         <h1 className="text-[18px] font-bold">Privacy Policy</h1>
       </header>
       <div className="px-5 py-6 space-y-6 text-[14px] leading-relaxed text-zinc-300 pb-16">

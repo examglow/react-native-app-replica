@@ -208,3 +208,16 @@ body {
     display: none;
   }
 }
+
+html.tiko-high-contrast {
+  filter: contrast(1.18);
+}
+
+html.tiko-reduced-motion *,
+html.tiko-reduced-motion *::before,
+html.tiko-reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

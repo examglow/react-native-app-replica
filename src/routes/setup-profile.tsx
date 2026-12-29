@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Camera } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { HEADER_TOP_STYLE } from "@/components/reelmark";
 
 export const Route = createFileRoute("/setup-profile")({
   head: () => ({
-    meta: [{ title: "Set Up Profile — AIVid" }],
+    meta: [{ title: "Set Up Profile — Tiko" }],
   }),
   component: SetupProfilePage,
 });
@@ -24,6 +26,10 @@ function SetupProfilePage() {
   const [nameVal, setNameVal] = useState("");
   const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
+
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const coverInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -56,27 +62,50 @@ function SetupProfilePage() {
   async function handleCoverChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await readFileAsDataUrl(file);
-    setCoverUrl(url);
+    setCoverFile(file);
+    setCoverUrl(URL.createObjectURL(file));
   }
 
   async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await readFileAsDataUrl(file);
-    setAvatarUrl(url);
+    setAvatarFile(file);
+    setAvatarUrl(URL.createObjectURL(file));
   }
 
-  function handleFinish() {
-    auth.updateUser({
-      name: nameVal.trim() || auth.user?.name || "",
-      handle: username.trim() || auth.user?.handle || "",
-      bio: bio.trim(),
-      avatar: avatarUrl,
-      cover: coverUrl,
-      onboarded: true,
-    });
-    void navigate({ to: "/" });
+  async function handleFinish() {
+    setSaving(true);
+    try {
+      let finalAvatar = avatarUrl;
+      let finalCover = coverUrl;
+      if (avatarFile) {
+        const up = await api.uploadMedia(avatarFile);
+        finalAvatar = up.url;
+      }
+      if (coverFile) {
+        const up = await api.uploadMedia(coverFile);
+        finalCover = up.url;
+      }
+      await auth.updateUser({
+        name: nameVal.trim() || auth.user?.name || "",
+        handle: username.trim() || auth.user?.handle || "",
+        bio: bio.trim(),
+        avatar: finalAvatar,
+        cover: finalCover,
+        onboarded: true,
+      });
+      void navigate({ to: "/" });
+    } catch {
+      await auth.updateUser({
+        name: nameVal.trim() || auth.user?.name || "",
+        handle: username.trim() || auth.user?.handle || "",
+        bio: bio.trim(),
+        onboarded: true,
+      });
+      void navigate({ to: "/" });
+    } finally {
+      setSaving(false);
+    }
   }
 
   function handleSkip() {
@@ -92,7 +121,7 @@ function SetupProfilePage() {
       style={{ maxWidth: 430, margin: "0 auto" }}
     >
       {/* Header */}
-      <div className="relative flex items-center justify-center pt-14 pb-4 px-5">
+      <div className="relative flex items-center justify-center px-5 pb-4" style={HEADER_TOP_STYLE}>
         <button
           type="button"
           onClick={() => void navigate({ to: "/onboarding" })}
@@ -222,10 +251,11 @@ function SetupProfilePage() {
         <div className="px-5 mt-8">
           <button
             type="button"
+            disabled={saving}
             onClick={handleFinish}
-            className="h-12 w-full rounded-xl bg-red-600 text-[16px] font-semibold text-white"
+            className="h-12 w-full rounded-xl bg-red-600 text-[16px] font-semibold text-white disabled:opacity-60"
           >
-            Finish Setup
+            {saving ? "Saving…" : "Finish Setup"}
           </button>
         </div>
       </div>

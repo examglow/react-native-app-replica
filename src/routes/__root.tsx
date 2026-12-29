@@ -96,27 +96,27 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "application-name", content: "Tiko" },
       { name: "theme-color", content: "#000000" },
       { name: "msapplication-TileColor", content: "#000000" },
-      { name: "msapplication-TileImage", content: "/logo.png" },
+      { name: "msapplication-TileImage", content: "/logo.png?v=2" },
       // OG
       { property: "og:title", content: "Tiko — Watch AI Videos" },
       { property: "og:description", content: "Watch AI-generated videos. Discover, create and share." },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "/logo.png" },
+      { property: "og:image", content: "/logo.png?v=2" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "AIVid" },
-      { name: "twitter:image", content: "/logo.png" },
+      { name: "twitter:title", content: "Tiko — Watch AI Videos" },
+      { name: "twitter:image", content: "/logo.png?v=2" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
       // Favicon — use logo.png as the main icon
-      { rel: "icon", href: "/logo.png", type: "image/png" },
-      { rel: "shortcut icon", href: "/logo.png", type: "image/png" },
+      { rel: "icon", href: "/logo.png?v=2", type: "image/png" },
+      { rel: "shortcut icon", href: "/logo.png?v=2", type: "image/png" },
       // Apple PWA icons
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-      { rel: "apple-touch-icon", sizes: "192x192", href: "/icon-192.png" },
-      { rel: "apple-touch-icon", sizes: "512x512", href: "/icon-512.png" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=2" },
+      { rel: "apple-touch-icon", sizes: "192x192", href: "/icon-192.png?v=2" },
+      { rel: "apple-touch-icon", sizes: "512x512", href: "/icon-512.png?v=2" },
       // PWA manifest
-      { rel: "manifest", href: "/manifest.json" },
+      { rel: "manifest", href: "/manifest.json?v=2" },
       // Fonts
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },

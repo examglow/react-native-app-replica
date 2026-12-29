@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
-    meta: [{ title: "Pick Your Interests — AIVid" }],
+    meta: [{ title: "Pick Your Interests — Tiko" }],
   }),
   component: OnboardingPage,
 });

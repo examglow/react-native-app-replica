@@ -12,7 +12,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ME, friends, movieById, personByHandle, reviews } from "@/lib/data";
-import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
@@ -59,13 +58,11 @@ function MoviePage() {
   const { movie } = Route.useLoaderData();
   const search = Route.useSearch();
   const section = SECTIONS.some(([key]) => key === search.section) ? search.section : "cast";
-  const store = useStore();
   const [expanded, setExpanded] = useState(false);
   const [rating, setRating] = useState(false);
-
-  const inList = store.myList.includes(movie.id);
-  const watched = store.watched.includes(movie.id);
-  const myStars = store.ratings[movie.id] ?? 0;
+  const inList = false;
+  const watched = false;
+  const myStars = 0;
   const movieReviews = reviews.filter((r) => r.movieId === movie.id);
   const me = personByHandle(ME);
   const watchers = friends.filter((p) => p.watched.includes(movie.id));
@@ -146,11 +143,11 @@ function MoviePage() {
           Trailer
         </a>
         <div className="mt-2.5 grid grid-cols-3 gap-2.5">
-          <button type="button" aria-pressed={inList} onClick={() => store.toggleMyList(movie.id)} className={action}>
+          <button type="button" aria-pressed={inList} onClick={() => {}} className={action}>
             {inList ? <Check className="size-5 text-primary" /> : <Plus className="size-5" />}
             My List
           </button>
-          <button type="button" aria-pressed={watched} onClick={() => store.toggleWatched(movie.id)} className={action}>
+          <button type="button" aria-pressed={watched} onClick={() => {}} className={action}>
             <CircleCheck className={cn("size-5", watched && "text-primary")} />
             Watched
           </button>
@@ -269,7 +266,6 @@ function MoviePage() {
                 type="button"
                 aria-label={`${n} star${n > 1 ? "s" : ""}`}
                 onClick={() => {
-                  store.rate(movie.id, n);
                   setRating(false);
                   toast(`You rated ${movie.title} ${n}/5`);
                 }}

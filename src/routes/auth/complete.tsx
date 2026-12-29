@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/auth/complete")({
   validateSearch: (s: Record<string, unknown>) =>
-    typeof s.session === "string" ? { session: s.session } : {},
+    typeof s["session"] === "string" ? { session: s["session"] } : {},
   component: AuthCompletePage,
 });
 
@@ -31,14 +31,14 @@ function AuthCompletePage() {
         void navigate({ to: "/onboarding" });
       }
     } catch {
-      void navigate({ to: "/signup?error=google_failed" });
+      void navigate({ to: "/signup", search: { error: "google_failed" } });
     }
   }, [session]);
 
   return (
     <div className="min-h-screen bg-black flex items-center justify-center">
       <div className="flex flex-col items-center gap-4">
-        <img src="/logo.png" alt="Tiko" className="size-16 rounded-2xl" />
+        <img src="/logo.png?v=2" alt="Tiko" className="size-16 rounded-2xl object-cover" />
         <p className="text-white text-[16px]">Signing you in…</p>
       </div>
     </div>
