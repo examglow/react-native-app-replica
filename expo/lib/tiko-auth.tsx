@@ -20,6 +20,7 @@ type AuthCtx = {
   loading: boolean;
   signUpWithEmail: (email: string) => Promise<{ ok: boolean; error?: string }>;
   signInWithEmail: (email: string, password?: string) => Promise<{ ok: boolean; error?: string; needsPassword?: boolean }>;
+  signInWithOAuthSession: (encodedBase64: string) => Promise<{ ok: boolean; error?: string }>;
   updateProfile: (fields: Partial<TikoUser>) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -32,6 +33,19 @@ function genId() {
 
 function genHandle(email: string) {
   return (email.split("@")[0] || "user").toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 20);
+}
+
+function decodeBase64(input: string): string {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+  let str = input.replace(/=+$/, "");
+  let output = "";
+  for (let bc = 0, bs = 0, idx = 0; idx < str.length; ) {
+    const buffer = chars.indexOf(str.charAt(idx++));
+    if (buffer === -1) continue;
+    bs = bc % 4 ? bs * 64 + buffer : buffer;
+    if (bc++ % 4) output += String.fromCharCode(255 & (bs >> ((-2 * bc) & 6)));
+  }
+  return output;
 }
 
 export function TikoAuthProvider({ children }: { children: ReactNode }) {
@@ -114,6 +128,36 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
     };
   }
 
+  async function signInWithOAuthSession(encodedBase64: string) {
+    try {
+      const decodedStr = decodeBase64(encodedBase64);
+      const parsed = JSON.parse(decodedStr) as Partial<TikoUser> & { id?: string };
+      const draft: TikoUser = {
+        userId: parsed.userId || parsed.id || genId(),
+        name: parsed.name || "Tiko User",
+        handle: parsed.handle || genHandle(parsed.email || "user"),
+        email: (parsed.email || "").toLowerCase(),
+        avatar: parsed.avatar || "",
+        cover: parsed.cover || "",
+        bio: parsed.bio || "",
+        onboarded: true,
+      };
+      const dbUser = (await tikoApi.upsertUser(draft)) as Partial<TikoUser> & { id?: string };
+      await save({
+        ...draft,
+        userId: dbUser?.id || draft.userId,
+        name: dbUser?.name || draft.name,
+        handle: dbUser?.handle || draft.handle,
+        avatar: dbUser?.avatar || draft.avatar,
+        cover: dbUser?.cover || draft.cover,
+        bio: dbUser?.bio || draft.bio,
+      });
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Could not complete Google sign-in." };
+    }
+  }
+
   async function updateProfile(fields: Partial<TikoUser>) {
     if (!user) return;
     const next = { ...user, ...fields };
@@ -128,7 +172,15 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ user, loading, signUpWithEmail, signInWithEmail, updateProfile, signOut }}
+      value={{
+        user,
+        loading,
+        signUpWithEmail,
+        signInWithEmail,
+        signInWithOAuthSession,
+        updateProfile,
+        signOut,
+      }}
     >
       {children}
     </Ctx.Provider>

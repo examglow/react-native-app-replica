@@ -4,11 +4,18 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const code = query.code as string | undefined;
   const error = query.error as string | undefined;
+  const state = typeof query.state === "string" ? query.state : "";
+  const isMobileRedirect =
+    state.startsWith("tiko://") || state.startsWith("exp://") || state.startsWith("exps://");
 
   const appUrl = process.env.APP_URL ?? "https://react-native-app-replica.onrender.com";
   const redirectUri = `${appUrl}/api/auth/callback`;
 
   if (error || !code) {
+    if (isMobileRedirect) {
+      const sep = state.includes("?") ? "&" : "?";
+      return sendRedirect(event, `${state}${sep}error=google_denied`, 302);
+    }
     return sendRedirect(event, "/signup?error=google_denied", 302);
   }
 
@@ -64,6 +71,10 @@ export default defineEventHandler(async (event) => {
     };
 
     const encoded = Buffer.from(JSON.stringify(sessionData)).toString("base64");
+    if (isMobileRedirect) {
+      const sep = state.includes("?") ? "&" : "?";
+      return sendRedirect(event, `${state}${sep}session=${encodeURIComponent(encoded)}`, 302);
+    }
     return sendRedirect(
       event,
       `/auth/complete?session=${encodeURIComponent(encoded)}`,
