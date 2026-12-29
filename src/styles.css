@@ -219,6 +219,19 @@ body {
   }
 }
 
+@keyframes tiko-slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.tiko-slide-up {
+  animation: tiko-slide-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 html.tiko-high-contrast {
   filter: contrast(1.18);
 }

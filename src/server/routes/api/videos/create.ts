@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
 
   const db = getDb();
   const id = `v_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const safeTitle = (title ?? "").trim() || "Untitled";
+  const safeTitle = (title ?? "").trim();
   const safeThumb =
     thumbnailUrl && !String(thumbnailUrl).startsWith("blob:")
       ? String(thumbnailUrl)

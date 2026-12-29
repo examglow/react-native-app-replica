@@ -10,8 +10,6 @@ import {
   Send,
   Share2,
   Trash2,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -77,6 +75,21 @@ const fmtCount = (n: number) =>
       ? `${(n / 1000).toFixed(1)}K`
       : String(n);
 
+const PLACEHOLDER_TITLES = new Set(["untitled", "untitled video", "photo post"]);
+
+function cleanPostText(value?: string | null): string {
+  const s = (value ?? "").trim();
+  if (!s || PLACEHOLDER_TITLES.has(s.toLowerCase())) return "";
+  return s;
+}
+
+function getPostCaption(video: Pick<FeedVideo, "title" | "description">): string {
+  const title = cleanPostText(video.title);
+  const desc = cleanPostText(video.description);
+  if (desc) return desc;
+  return title;
+}
+
 function timeAgo(ts: string) {
   const d = Date.now() - new Date(ts).getTime();
   const s = Math.max(0, Math.floor(d / 1000));
@@ -91,14 +104,14 @@ function CommentsPanel({
   videoId,
   videoCreatorId,
   allowComments,
-  open,
+  initialCount,
   onClose,
   onCountChange,
 }: {
   videoId: string;
   videoCreatorId: string;
   allowComments: boolean;
-  open: boolean;
+  initialCount: number;
   onClose: () => void;
   onCountChange: (count: number) => void;
 }) {
@@ -110,24 +123,32 @@ function CommentsPanel({
   const [posting, setPosting] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    let cancelled = false;
     setLoading(true);
-    api.getComments(videoId).then((data: Comment[]) => {
-      const list = Array.isArray(data) ? data : [];
-      setComments(list);
-      onCountChange(list.length);
-      setLoading(false);
-    });
-  }, [videoId, open]);
+    api
+      .getComments(videoId)
+      .then((data: Comment[]) => {
+        if (cancelled) return;
+        const list = Array.isArray(data) ? data : [];
+        setComments(list);
+        onCountChange(list.length);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [videoId]);
 
   useEffect(() => {
-    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [onClose]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,13 +198,14 @@ function CommentsPanel({
     }
   };
 
+  const displayCount = loading ? initialCount : comments.length;
+
   return (
     <div
-      className={cn(
-        "fixed inset-0 z-50 flex flex-col transition-opacity duration-200",
-        open ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
-      )}
-      style={{ maxWidth: 430, left: "50%", transform: "translateX(-50%)" }}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-end"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Comments"
     >
       {/* Top 20% — tap docked video area to close */}
       <button
@@ -191,39 +213,37 @@ function CommentsPanel({
         aria-label="Close comments"
         onClick={onClose}
         className="w-full shrink-0 bg-transparent"
-        style={{ height: "20%" }}
+        style={{ height: "20%", maxWidth: 430 }}
       />
 
       {/* Bottom 80% — slide-up sheet */}
       <div
-        className={cn(
-          "flex flex-col rounded-t-3xl border-t border-zinc-800 bg-zinc-950 shadow-2xl transition-transform duration-300 ease-out",
-          open ? "translate-y-0" : "translate-y-full",
-        )}
+        className="tiko-slide-up flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-3xl border-t border-zinc-800 bg-zinc-950 shadow-2xl"
         style={{ height: "80%" }}
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle */}
-        <div className="flex justify-center pt-2.5 pb-1">
+        <div className="flex shrink-0 justify-center pt-2.5 pb-1">
           <div className="h-1 w-10 rounded-full bg-zinc-700" />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-2.5">
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 px-5 py-2.5">
           <span className="text-[15px] font-semibold text-white">
-            {comments.length} {comments.length === 1 ? "Comment" : "Comments"}
+            {displayCount} {displayCount === 1 ? "Comment" : "Comments"}
           </span>
           <button
             type="button"
             aria-label="Close comments"
             onClick={onClose}
-            className="flex size-8 items-center justify-center rounded-full bg-zinc-900 text-zinc-400 hover:text-white"
+            className="flex size-8 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
           >
             <X className="size-4" />
           </button>
         </div>
 
-        {/* Comment list */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
+        {/* Comment list — min-h-0 ensures scrolling works properly inside flex container */}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
           {!allowComments ? (
             <p className="pt-10 text-center text-[14px] text-zinc-500">
               Comments are turned off for this post.
@@ -291,7 +311,7 @@ function CommentsPanel({
                       type="button"
                       aria-label="Delete comment"
                       onClick={() => handleDelete(c.id)}
-                      className="p-1 text-zinc-600 hover:text-red-400"
+                      className="p-1 text-zinc-500 hover:text-red-400"
                     >
                       <Trash2 className="size-4" />
                     </button>
@@ -302,12 +322,12 @@ function CommentsPanel({
           )}
         </div>
 
-        {/* Input */}
+        {/* Input pinned cleanly to bottom of sheet */}
         {allowComments && (
           <form
             onSubmit={submit}
-            className="flex items-center gap-3 border-t border-zinc-800 bg-zinc-950 px-4 py-3"
-            style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
+            className="flex shrink-0 items-center gap-3 border-t border-zinc-800 bg-zinc-950 px-4 pt-3"
+            style={{ paddingBottom: "calc(0.9rem + env(safe-area-inset-bottom, 0px))" }}
           >
             {auth.user?.avatar ? (
               <img
@@ -324,13 +344,13 @@ function CommentsPanel({
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={auth.user ? "Add a comment..." : "Sign in to comment..."}
-              className="flex-1 rounded-full bg-zinc-800 px-4 py-2.5 text-[14px] text-white outline-none placeholder:text-zinc-500 focus:ring-1 focus:ring-zinc-600"
+              className="min-w-0 flex-1 rounded-full bg-zinc-800 px-4 py-2.5 text-[14px] text-white outline-none placeholder:text-zinc-500 focus:ring-1 focus:ring-zinc-600"
             />
             <button
               type="submit"
               disabled={!text.trim() || posting}
               aria-label="Send comment"
-              className="flex size-9 items-center justify-center rounded-full bg-red-600 text-white transition-opacity disabled:bg-zinc-800 disabled:text-zinc-600"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-600 text-white transition-opacity disabled:bg-zinc-800 disabled:text-zinc-600"
             >
               <Send className="size-4" />
             </button>
@@ -345,27 +365,23 @@ function CommentsPanel({
 function VideoCard({
   video,
   active,
-  muted,
+  soundUnlocked,
   autoplay,
   showDescriptions,
-  needsUnmuteTap,
   commentsOpen,
   onSetCommentsOpen,
-  onToggleMute,
-  onAutoplayMutedFallback,
+  onUnlockSound,
   onDeleted,
   viewedIds,
 }: {
   video: FeedVideo;
   active: boolean;
-  muted: boolean;
+  soundUnlocked: boolean;
   autoplay: boolean;
   showDescriptions: boolean;
-  needsUnmuteTap: boolean;
   commentsOpen: boolean;
   onSetCommentsOpen: (open: boolean) => void;
-  onToggleMute: () => void;
-  onAutoplayMutedFallback: () => void;
+  onUnlockSound: () => void;
   onDeleted: (id: string) => void;
   viewedIds: React.MutableRefObject<Set<string>>;
 }) {
@@ -377,18 +393,18 @@ function VideoCard({
   const isImage = video.media_type === "image";
   const isOwnVideo = Boolean(auth.user && auth.user.userId === video.creator_id);
   const creatorHandle = video.creator_handle || video.creator_id;
-  const allowComments = video.allow_comments !== false;
+  const captionText = getPostCaption(video);
 
   const [liked, setLiked] = useState(video.liked_by_user === 1);
   const [saved, setSaved] = useState(video.saved_by_user === 1);
   const [likeCount, setLikeCount] = useState(video.like_count);
-  const [commentCount, setCommentCount] = useState(video.comment_count);
   const [viewCount, setViewCount] = useState(video.view_count);
   const [following, setFollowing] = useState(video.is_following === 1);
   const [showIcon, setShowIcon] = useState<"play" | "pause" | false>(false);
   const [mediaError, setMediaError] = useState(false);
 
-  // Sync server playback & smart autoplay fallback so videos ALWAYS play
+  // Always play with speaker ON; fall back silently to muted if browser blocks autoplay,
+  // then unmute automatically on the very first user gesture.
   useEffect(() => {
     if (isImage) return;
     const el = videoRef.current;
@@ -401,19 +417,17 @@ function VideoCard({
       }
       if (!autoplay) return;
       el.volume = 1;
-      el.muted = muted;
+      el.muted = false;
       try {
         await el.play();
+        onUnlockSound();
       } catch {
-        // Browser blocked unmuted autoplay — immediately fall back to muted so it ALWAYS plays!
-        if (!el.muted) {
-          el.muted = true;
-          try {
-            await el.play();
-            onAutoplayMutedFallback();
-          } catch {
-            // Still blocked (e.g. strict low-power mode)
-          }
+        // Browser blocked unmuted autoplay — start muted so video never stalls
+        el.muted = true;
+        try {
+          await el.play();
+        } catch {
+          // Strict low-power mode
         }
       }
     };
@@ -434,13 +448,14 @@ function VideoCard({
     };
   }, [active, autoplay, isImage]);
 
-  // Keep muted state synced cleanly with user toggle
+  // Once any user gesture unlocks sound, keep active video unmuted
   useEffect(() => {
+    if (!soundUnlocked || isImage) return;
     const el = videoRef.current;
     if (!el) return;
     el.volume = 1;
-    el.muted = muted;
-  }, [muted]);
+    el.muted = false;
+  }, [soundUnlocked, active, isImage]);
 
   // Count unique view ONCE per account/viewer per video
   useEffect(() => {
@@ -463,40 +478,27 @@ function VideoCard({
     if (isImage) return;
     const el = videoRef.current;
     if (!el) return;
-    // If browser forced muted autoplay, first tap enables sound instead of pausing!
-    if (needsUnmuteTap && !el.paused) {
+    // Ensure sound is always enabled on user tap
+    if (el.muted) {
       el.muted = false;
       el.volume = 1;
-      onToggleMute();
-      toast("Sound on");
-      return;
+      onUnlockSound();
+      if (!el.paused) return;
     }
     if (el.paused) {
-      el.muted = muted;
+      el.muted = false;
       el.volume = 1;
-      el.play().catch(() => {
-        el.muted = true;
-        el.play().catch(() => {});
-      });
+      el.play()
+        .then(() => onUnlockSound())
+        .catch(() => {
+          el.muted = true;
+          el.play().catch(() => {});
+        });
       flashIcon("play");
     } else {
       el.pause();
       flashIcon("pause");
     }
-  };
-
-  const handleMuteButton = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const el = videoRef.current;
-    const nextMuted = !muted;
-    if (el) {
-      el.volume = 1;
-      el.muted = nextMuted;
-      if (el.paused && active) {
-        el.play().catch(() => {});
-      }
-    }
-    onToggleMute();
   };
 
   const handleLike = async (e: React.MouseEvent) => {
@@ -558,7 +560,7 @@ function VideoCard({
     const url = `${window.location.origin}/?v=${encodeURIComponent(video.id)}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: video.title, url });
+        await navigator.share({ title: captionText || "Tiko", url });
       } else {
         await navigator.clipboard.writeText(url);
         toast("Link copied!");
@@ -617,7 +619,7 @@ function VideoCard({
           ) : isImage ? (
             <img
               src={video.video_url}
-              alt={video.title}
+              alt={captionText || "Post"}
               className="h-full w-full object-contain"
               onError={() => setMediaError(true)}
             />
@@ -629,7 +631,6 @@ function VideoCard({
               loop
               playsInline
               preload="auto"
-              muted={muted}
               onError={() => setMediaError(true)}
               className="h-full w-full object-contain"
             />
@@ -668,36 +669,6 @@ function VideoCard({
           </div>
         )}
 
-        {/* Top-right sound controls */}
-        {!isImage && !commentsOpen && (
-          <div
-            className="absolute right-3 z-30 flex items-center gap-2"
-            style={{ top: "calc(2.5rem + env(safe-area-inset-top, 0px))" }}
-          >
-            {muted && needsUnmuteTap && (
-              <button
-                type="button"
-                onClick={handleMuteButton}
-                className="rounded-full bg-black/55 px-3 py-1.5 text-[12px] font-medium text-white backdrop-blur-sm"
-              >
-                Tap for sound
-              </button>
-            )}
-            <button
-              type="button"
-              aria-label={muted ? "Unmute video" : "Mute video"}
-              onClick={handleMuteButton}
-              className="flex size-9 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm"
-            >
-              {muted ? (
-                <VolumeX className="size-5 text-white" />
-              ) : (
-                <Volume2 className="size-5 text-white" />
-              )}
-            </button>
-          </div>
-        )}
-
         {/* Bottom-left info */}
         {!commentsOpen && (
           <div
@@ -724,14 +695,11 @@ function VideoCard({
                 @{creatorHandle}
               </span>
             </Link>
-            <h2 className="mt-1.5 text-[14px] font-semibold text-white drop-shadow-md">
-              {video.title}
-            </h2>
-            {showDescriptions && video.description && video.description !== video.title && (
-              <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-zinc-200">
-                {video.description}
+            {showDescriptions && captionText ? (
+              <p className="mt-1.5 line-clamp-3 break-words text-[13px] leading-relaxed text-white drop-shadow-md">
+                {captionText}
               </p>
-            )}
+            ) : null}
             <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-zinc-300 drop-shadow">
               <Eye className="size-3" />
               {fmtCount(viewCount)} {viewCount === 1 ? "view" : "views"}
@@ -802,7 +770,7 @@ function VideoCard({
             >
               <MessageCircle className="size-7 text-white drop-shadow" />
               <span className="text-[11px] font-medium text-white drop-shadow">
-                {fmtCount(commentCount)}
+                {fmtCount(video.comment_count)}
               </span>
             </button>
 
@@ -835,18 +803,6 @@ function VideoCard({
           </div>
         )}
       </div>
-
-      {/* Comments slide-up panel */}
-      {active && (
-        <CommentsPanel
-          videoId={video.id}
-          videoCreatorId={video.creator_id}
-          allowComments={allowComments}
-          open={commentsOpen}
-          onClose={() => onSetCommentsOpen(false)}
-          onCountChange={setCommentCount}
-        />
-      )}
     </>
   );
 }
@@ -890,7 +846,7 @@ function UploadProgressBanner({
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold text-white">
-                {job.input.title}
+                {cleanPostText(job.input.title) || (isImg ? "New photo" : "New video")}
               </p>
               <p
                 className={cn(
@@ -957,21 +913,31 @@ function Home() {
   const [videos, setVideos] = useState<FeedVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [muted, setMuted] = useState(false);
+  const [soundUnlocked, setSoundUnlocked] = useState(false);
   const [autoplay, setAutoplay] = useState(true);
   const [showDescriptions, setShowDescriptions] = useState(true);
-  const [needsUnmuteTap, setNeedsUnmuteTap] = useState(false);
   const [commentsOpenFor, setCommentsOpenFor] = useState<string | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const viewedIds = useRef<Set<string>>(new Set());
 
-  // Load user display/playback preferences
+  // Load user display/playback preferences (sound is always ON — no mute icon)
   useEffect(() => {
     const prefs = readPreferences();
-    setMuted(prefs.defaultMuted);
     setAutoplay(prefs.autoplay);
     setShowDescriptions(prefs.showDescriptions);
   }, []);
+
+  // Automatically unlock audio on the very first user gesture anywhere in the app
+  useEffect(() => {
+    if (soundUnlocked) return;
+    const unlock = () => setSoundUnlocked(true);
+    window.addEventListener("pointerdown", unlock, { once: true, passive: true });
+    window.addEventListener("touchstart", unlock, { once: true, passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("touchstart", unlock);
+    };
+  }, [soundUnlocked]);
 
   // Load real user videos only (and refresh whenever a background upload completes)
   useEffect(() => {
@@ -1084,20 +1050,12 @@ function Home() {
                 <VideoCard
                   video={video}
                   active={i === activeIndex}
-                  muted={muted}
+                  soundUnlocked={soundUnlocked}
                   autoplay={autoplay}
                   showDescriptions={showDescriptions}
-                  needsUnmuteTap={needsUnmuteTap}
                   commentsOpen={commentsOpenFor === video.id}
                   onSetCommentsOpen={(open) => setCommentsOpenFor(open ? video.id : null)}
-                  onToggleMute={() => {
-                    setNeedsUnmuteTap(false);
-                    setMuted((v) => !v);
-                  }}
-                  onAutoplayMutedFallback={() => {
-                    setMuted(true);
-                    setNeedsUnmuteTap(true);
-                  }}
+                  onUnlockSound={() => setSoundUnlocked(true)}
                   onDeleted={(id) => {
                     setVideos((prev) => prev.filter((item) => item.id !== id));
                     setCommentsOpenFor(null);
@@ -1109,6 +1067,34 @@ function Home() {
           )}
         </div>
       </div>
+
+      {/* Render CommentsPanel outside the snap/scroll container so fixed positioning & 80/20 layout work everywhere */}
+      {(() => {
+        const activeCommentsVideo = commentsOpenFor
+          ? videos.find((x) => x.id === commentsOpenFor)
+          : undefined;
+        if (!activeCommentsVideo) return null;
+        return (
+          <CommentsPanel
+            key={activeCommentsVideo.id}
+            videoId={activeCommentsVideo.id}
+            videoCreatorId={activeCommentsVideo.creator_id}
+            allowComments={activeCommentsVideo.allow_comments !== false}
+            initialCount={activeCommentsVideo.comment_count}
+            onClose={() => setCommentsOpenFor(null)}
+            onCountChange={(count) => {
+              setVideos((prev) =>
+                prev.map((item) =>
+                  item.id === activeCommentsVideo.id
+                    ? { ...item, comment_count: count }
+                    : item,
+                ),
+              );
+            }}
+          />
+        );
+      })()}
+
       {!commentsOpenFor && <BottomNav />}
     </div>
   );

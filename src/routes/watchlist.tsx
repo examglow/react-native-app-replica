@@ -128,8 +128,10 @@ function WatchlistPage() {
                     />
                   )}
                 </div>
-                <p className="mt-1.5 line-clamp-2 text-[12px] text-white">{video.title}</p>
-                <p className="text-[11px] text-zinc-500">@{video.creator_handle}</p>
+                {video.title && !["untitled", "untitled video", "photo post"].includes(video.title.trim().toLowerCase()) ? (
+                  <p className="mt-1.5 line-clamp-2 text-[12px] text-white">{video.title}</p>
+                ) : null}
+                <p className="mt-1 text-[11px] text-zinc-500">@{video.creator_handle}</p>
               </Link>
             );
           })}

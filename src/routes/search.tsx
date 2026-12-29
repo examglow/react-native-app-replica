@@ -189,8 +189,10 @@ function DiscoverPage() {
                       {v.view_count}
                     </span>
                   </div>
-                  <p className="mt-1.5 truncate text-[13px] font-medium text-white">{v.title}</p>
-                  <p className="truncate text-[11px] text-zinc-500">@{v.creator_handle}</p>
+                  {v.title && !["untitled", "untitled video", "photo post"].includes(v.title.trim().toLowerCase()) ? (
+                    <p className="mt-1.5 truncate text-[13px] font-medium text-white">{v.title}</p>
+                  ) : null}
+                  <p className="mt-1 truncate text-[11px] text-zinc-500">@{v.creator_handle}</p>
                 </Link>
               );
             })}

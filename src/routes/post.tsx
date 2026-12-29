@@ -17,8 +17,6 @@ import {
   Upload,
   Users,
   Video,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -361,7 +359,6 @@ function PostPreview({
   const auth = useAuth();
   const [likedLocal, setLikedLocal] = useState(false);
   const [savedLocal, setSavedLocal] = useState(false);
-  const [muted, setMuted] = useState(false);
   const primary = media[0];
 
   return (
@@ -375,13 +372,7 @@ function PostPreview({
           <X className="size-6 text-white" />
         </button>
         <span className="text-[16px] font-semibold text-white">Preview</span>
-        {isVideo ? (
-          <button type="button" aria-label={muted ? "Unmute" : "Mute"} onClick={() => setMuted((v) => !v)}>
-            {muted ? <VolumeX className="size-5 text-white" /> : <Volume2 className="size-5 text-white" />}
-          </button>
-        ) : (
-          <span className="size-6" />
-        )}
+        <span className="size-6" />
       </div>
 
       {/* Media centered cleanly in the middle of the screen */}
@@ -390,7 +381,6 @@ function PostPreview({
           <video
             src={primary}
             autoPlay
-            muted={muted}
             loop
             playsInline
             className="max-h-full max-w-full object-contain"
@@ -629,7 +619,7 @@ function PictureForm({
       file,
       previewUrl,
       coverPreviewUrl: previewUrl,
-      title: caption.trim() || "Photo Post",
+      title: caption.trim(),
       description: fullCaption,
       category,
       mediaType: "image",
@@ -816,7 +806,7 @@ function VideoForm({
       coverBlob: finalCoverBlob,
       previewUrl: videoPreviewUrl,
       coverPreviewUrl: finalCoverPreview,
-      title: caption.trim() || "Untitled Video",
+      title: caption.trim(),
       description: fullCaption,
       category,
       mediaType: "video",
