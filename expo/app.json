@@ -1,17 +1,45 @@
 {
   "expo": {
-    "name": "Untitled",
-    "slug": "p9198145897e84e1d9237870bf94beec1",
+    "name": "Tiko",
+    "slug": "tiko",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
-    "scheme": "p9198145897e84e1d9237870bf94beec1",
+    "userInterfaceStyle": "dark",
+    "scheme": "tiko",
     "platforms": ["ios", "android", "web"],
+    "backgroundColor": "#000000",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": true,
-      "bundleIdentifier": "app.p9198145897e84e1d9237870bf94beec1"
+      "bundleIdentifier": "app.tiko.mobile",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Tiko needs full access to your Photos library so you can browse and post all your videos and photos right inside the app.",
+        "NSPhotoLibraryAddUsageDescription": "Tiko saves videos and photos to your Photos library when you choose Save to device.",
+        "NSCameraUsageDescription": "Tiko uses your camera so you can record and share videos.",
+        "NSMicrophoneUsageDescription": "Tiko uses your microphone to record sound with your videos.",
+        "UIBackgroundModes": ["remote-notification"]
+      }
+    },
+    "android": {
+      "package": "app.tiko.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      },
+      "permissions": [
+        "READ_MEDIA_IMAGES",
+        "READ_MEDIA_VIDEO",
+        "READ_EXTERNAL_STORAGE",
+        "CAMERA",
+        "RECORD_AUDIO",
+        "POST_NOTIFICATIONS"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -24,10 +52,36 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-image",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Tiko to access your full Photos library so you can pick and post videos and photos.",
+          "savePhotosPermission": "Allow Tiko to save videos and photos to your library.",
+          "isAccessMediaLocationEnabled": true
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": false,
+          "supportsPictureInPicture": false
+        }
+      ],
+      "expo-audio",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#ef4444"
+        }
+      ]
     ],
-    "android": {
-      "package": "app.p9198145897e84e1d9237870bf94beec1"
+    "extra": {
+      "apiUrl": "https://react-native-app-replica.onrender.com",
+      "eas": {
+        "projectId": ""
+      }
     }
   }
 }

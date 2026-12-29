@@ -1057,7 +1057,7 @@ function VideoCard({
   }, [active, video.id, auth.user?.userId]);
 
   // Always play with speaker ON; fall back silently to muted if browser blocks autoplay,
-  // then unmute automatically on the very first user gesture.
+  // then immediately unmute on the first gesture OR when buffered data arrives.
   useEffect(() => {
     if (isImage) return;
     const el = videoRef.current;
@@ -1066,6 +1066,7 @@ function VideoCard({
     const attemptPlay = async () => {
       if (!active || document.hidden) {
         el.pause();
+        el.muted = true;
         return;
       }
       if (!autoplay) return;
@@ -1075,38 +1076,62 @@ function VideoCard({
         await el.play();
         onUnlockSound();
       } catch {
+        // Browser blocked unmuted autoplay — start muted so video still plays smoothly
         el.muted = true;
         try {
           await el.play();
         } catch {
-          // strict low-power mode
+          // Wait for canplay / user tap
         }
       }
     };
 
     void attemptPlay();
 
+    const onReady = () => {
+      if (active && el.paused) void attemptPlay();
+    };
     const onVisibility = () => {
       void attemptPlay();
     };
     const onPageShow = () => {
       void attemptPlay();
     };
+    const onGestureUnlock = () => {
+      if (!active) return;
+      el.volume = 1;
+      el.muted = false;
+      if (el.paused) {
+        el.play().then(() => onUnlockSound()).catch(() => {});
+      } else {
+        onUnlockSound();
+      }
+    };
+
+    el.addEventListener("canplay", onReady);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("pointerdown", onGestureUnlock, { passive: true, capture: true });
+    window.addEventListener("touchstart", onGestureUnlock, { passive: true, capture: true });
     return () => {
+      el.removeEventListener("canplay", onReady);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("pointerdown", onGestureUnlock, { capture: true });
+      window.removeEventListener("touchstart", onGestureUnlock, { capture: true });
     };
   }, [active, autoplay, isImage]);
 
   useEffect(() => {
-    if (!soundUnlocked || isImage) return;
+    if (!soundUnlocked || isImage || !active) return;
     const el = videoRef.current;
     if (!el) return;
     el.volume = 1;
     el.muted = false;
-  }, [soundUnlocked, active, isImage]);
+    if (el.paused && autoplay && !document.hidden) {
+      el.play().catch(() => {});
+    }
+  }, [soundUnlocked, active, autoplay, isImage]);
 
   // Count unique view ONCE per account/viewer per video (stored on backend, not shown at bottom left)
   useEffect(() => {

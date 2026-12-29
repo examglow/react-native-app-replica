@@ -91,79 +91,77 @@ export default defineEventHandler(async (event) => {
     params
   );
 
-  // If browsing the personalized Home feed (no explicit creatorId/category/search),
-  // rank videos using the user's real watch intent + algorithm preferences!
-  if (userId && !creatorId && !category && !search && rows.length > 1) {
-    const [{ rows: algoRows }, { rows: watchRows }, { rows: userRows }] = await Promise.all([
-      db.query(`SELECT more_topics, less_topics FROM user_algorithm WHERE user_id = $1`, [userId]),
-      db.query(
-        `SELECT v.category, we.video_id, we.completed, we.skipped, we.watch_ms
-         FROM user_watch_events we
-         LEFT JOIN videos v ON v.id = we.video_id
-         WHERE we.user_id = $1`,
-        [userId]
-      ),
-      db.query(`SELECT preferences FROM users WHERE id = $1`, [userId]),
-    ]);
-
-    const moreTerms: string[] = [
-      ...(algoRows[0]?.more_topics ?? []),
-      ...(userRows[0]?.preferences ?? []),
-    ].map((t: string) => t.toLowerCase());
-    const lessTerms: string[] = (algoRows[0]?.less_topics ?? []).map((t: string) => t.toLowerCase());
-
+  // For Home feed (no explicit creatorId/category/search): shuffle videos so order is NEVER
+  // strictly "who posted first", while blending in the user's algorithm preferences & watch intent.
+  if (rows.length > 1 && !creatorId && !category && !search) {
+    let moreTerms: string[] = [];
+    let lessTerms: string[] = [];
     const catBoost = new Map<string, number>();
     const skippedIds = new Set<string>();
-    const completedIds = new Set<string>();
-    for (const w of watchRows) {
-      if (w.skipped) skippedIds.add(w.video_id);
-      if (w.completed) completedIds.add(w.video_id);
-      if (w.category) {
-        const key = String(w.category).toLowerCase();
-        const delta = w.completed ? 14 : w.watch_ms >= 5000 ? 8 : w.skipped ? -12 : 0;
-        catBoost.set(key, (catBoost.get(key) ?? 0) + delta);
+
+    if (userId) {
+      const [{ rows: algoRows }, { rows: watchRows }, { rows: userRows }] = await Promise.all([
+        db.query(`SELECT more_topics, less_topics FROM user_algorithm WHERE user_id = $1`, [userId]),
+        db.query(
+          `SELECT v.category, we.video_id, we.completed, we.skipped, we.watch_ms
+           FROM user_watch_events we
+           LEFT JOIN videos v ON v.id = we.video_id
+           WHERE we.user_id = $1`,
+          [userId]
+        ),
+        db.query(`SELECT preferences FROM users WHERE id = $1`, [userId]),
+      ]);
+
+      moreTerms = [
+        ...(algoRows[0]?.more_topics ?? []),
+        ...(userRows[0]?.preferences ?? []),
+      ].map((t: string) => t.toLowerCase());
+      lessTerms = (algoRows[0]?.less_topics ?? []).map((t: string) => t.toLowerCase());
+
+      for (const w of watchRows) {
+        if (w.skipped) skippedIds.add(w.video_id);
+        if (w.category) {
+          const key = String(w.category).toLowerCase();
+          const delta = w.completed ? 10 : w.watch_ms >= 5000 ? 6 : w.skipped ? -8 : 0;
+          catBoost.set(key, (catBoost.get(key) ?? 0) + delta);
+        }
       }
     }
 
-    const now = Date.now();
+    // Score each video with a LARGE random shuffle weight so order genuinely shuffles every load
     const scored = rows.map((row) => {
       const hay = `${row.category ?? ""} ${row.title ?? ""} ${row.description ?? ""} ${row.creator_handle ?? ""}`.toLowerCase();
-      let score = 0;
+      let score = Math.random() * 100; // primary shuffle driver
 
-      // Freshness bonus (up to +30 in first 24h)
-      const ageHours = Math.max(0, (now - new Date(row.created_at).getTime()) / 3_600_000);
-      score += Math.max(0, 30 - ageHours * 1.2);
-
-      // Engagement quality
-      score += (row.like_count ?? 0) * 3 + (row.comment_count ?? 0) * 4 + (row.save_count ?? 0) * 5;
-
-      // Following boost
-      if (row.is_following === 1) score += 25;
-
-      // Explicit "see more" preferences
+      // Explicit "see more" / "see less" gently steer the shuffle
       for (const term of moreTerms) {
-        if (term && hay.includes(term)) score += 45;
+        if (term && hay.includes(term)) score += 28;
       }
-
-      // Explicit "see less" suppression
       for (const term of lessTerms) {
-        if (term && hay.includes(term)) score -= 85;
+        if (term && hay.includes(term)) score -= 75;
       }
-
-      // Inferred category intent from watch history
       if (row.category) {
         score += catBoost.get(String(row.category).toLowerCase()) ?? 0;
       }
-
-      // Light downrank if previously skipped
-      if (skippedIds.has(row.id) && row.creator_id !== userId) score -= 22;
-      if (completedIds.has(row.id) && row.creator_id !== userId) score -= 8;
+      if (skippedIds.has(row.id) && row.creator_id !== userId) {
+        score -= 18;
+      }
 
       return { row, score };
     });
 
     scored.sort((a, b) => b.score - a.score);
-    return scored.map((s) => s.row);
+
+    // Spread same-creator posts apart so users don't see one person's posts clumped together
+    const result: typeof rows = [];
+    const remaining = scored.map((s) => s.row);
+    while (remaining.length > 0) {
+      const lastCreator = result[result.length - 1]?.creator_id;
+      const pickIdx = remaining.findIndex((r) => r.creator_id !== lastCreator);
+      const [picked] = remaining.splice(pickIdx === -1 ? 0 : pickIdx, 1);
+      if (picked) result.push(picked);
+    }
+    return result;
   }
 
   return rows;
