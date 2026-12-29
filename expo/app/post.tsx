@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image as ExpoImage } from "expo-image";
 import * as MediaLibrary from "expo-media-library/legacy";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Dimensions,
   FlatList,
   Keyboard,
@@ -69,7 +70,15 @@ function cleanLocalUri(uri: string): string {
   return hashIdx !== -1 ? uri.slice(0, hashIdx) : uri;
 }
 
-function PreviewVideo({ uri, posterUri }: { uri: string; posterUri: string }) {
+function PreviewVideo({
+  uri,
+  posterUri,
+  active,
+}: {
+  uri: string;
+  posterUri: string;
+  active: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -82,12 +91,36 @@ function PreviewVideo({ uri, posterUri }: { uri: string; posterUri: string }) {
 
   const player = useVideoPlayer(canTryVideo ? playableUri : null, (p) => {
     p.loop = true;
-    p.muted = false;
+    p.muted = !active;
     p.volume = 1;
-    try {
-      p.play();
-    } catch {}
+    if (active) {
+      try {
+        p.play();
+      } catch {}
+    }
   });
+
+  useEffect(() => {
+    if (!canTryVideo || !player) return;
+    if (active && !paused && !failed) {
+      player.muted = false;
+      player.volume = 1;
+      try {
+        player.play();
+      } catch {}
+    } else {
+      player.muted = true;
+      try {
+        player.pause();
+      } catch {}
+    }
+    return () => {
+      try {
+        player.muted = true;
+        player.pause();
+      } catch {}
+    };
+  }, [active, canTryVideo, failed, paused, player]);
 
   useEffect(() => {
     if (!canTryVideo || !player) {
@@ -177,8 +210,17 @@ function OptionToggleRow({
 
 export default function PostScreen() {
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
+  const [appActive, setAppActive] = useState(AppState.currentState === "active");
   const { startUpload } = useTikoUpload();
   const [permission, requestPermission] = MediaLibrary.usePermissions();
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      setAppActive(state === "active");
+    });
+    return () => sub.remove();
+  }, []);
 
   const [tab, setTab] = useState<"all" | "video" | "photo">("all");
   const [assets, setAssets] = useState<MediaLibrary.Asset[]>([]);
@@ -340,7 +382,11 @@ export default function PostScreen() {
         >
           <View style={styles.previewBox}>
             {isVideo ? (
-              <PreviewVideo uri={resolvedUri} posterUri={resolvedAsset.uri} />
+              <PreviewVideo
+                uri={resolvedUri}
+                posterUri={resolvedAsset.uri}
+                active={isFocused && appActive}
+              />
             ) : (
               <ExpoImage
                 source={{ uri: resolvedAsset.uri || resolvedUri }}

@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
+  AppState,
   Dimensions,
   FlatList,
   Image,
@@ -93,17 +94,26 @@ function VideoSlide({
 
   useEffect(() => {
     if (isImage || !player) return;
-    player.muted = !isActive;
-    player.volume = 1;
     if (isActive && !paused) {
+      player.muted = false;
+      player.volume = 1;
       try {
         player.play();
       } catch {}
     } else {
+      player.muted = true;
       try {
         player.pause();
       } catch {}
     }
+    return () => {
+      if (isActive) {
+        try {
+          player.muted = true;
+          player.pause();
+        } catch {}
+      }
+    };
   }, [isActive, isImage, paused, player]);
 
   useEffect(() => {
@@ -274,9 +284,18 @@ function VideoSlide({
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
+  const [appActive, setAppActive] = useState(AppState.currentState === "active");
   const { algo: algoParam } = useLocalSearchParams<{ algo?: string }>();
   const { user } = useTikoAuth();
   const { jobs, completedVersion, dismissJob } = useTikoUpload();
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      setAppActive(state === "active");
+    });
+    return () => sub.remove();
+  }, []);
 
   const [videos, setVideos] = useState<FeedVideo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -538,7 +557,7 @@ export default function HomeScreen() {
                 item={item}
                 height={feedHeight}
                 bottomInset={navOverlayOffset}
-                isActive={index === activeIndex && !commentVideo && !algoOpen}
+                isActive={isFocused && appActive && index === activeIndex && !commentVideo && !algoOpen}
                 isOwn={item.creator_id === user?.userId}
                 onToggleLike={handleToggleLike}
                 onDoubleTapLike={handleDoubleTapLike}
