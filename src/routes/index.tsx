@@ -876,7 +876,7 @@ function Home() {
 
   // Load real user videos only
   useEffect(() => {
-    if (auth.loading) return;
+    if (auth.loading || !auth.user) return;
     setLoading(true);
     api
       .initDb()

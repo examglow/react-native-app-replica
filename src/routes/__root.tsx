@@ -3,7 +3,9 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useNavigate,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -11,7 +13,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { StoreProvider } from "@/lib/store";
 
 import appCss from "../styles.css?url";
@@ -143,6 +145,50 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+const PUBLIC_PATHS = new Set(["/signup", "/signin", "/auth/complete", "/terms", "/privacy"]);
+const ONBOARDING_PATHS = new Set(["/onboarding", "/setup-profile"]);
+
+function AuthSplash() {
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black">
+      <img
+        src="/logo.png?v=2"
+        alt="Tiko"
+        className="size-16 rounded-2xl object-cover"
+      />
+    </div>
+  );
+}
+
+/** Requires an account before any app page is visible; auto-redirects to /signup or /onboarding. */
+function AuthGate({ children }: { children: ReactNode }) {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  const isPublic = PUBLIC_PATHS.has(pathname);
+  const isOnboarding = ONBOARDING_PATHS.has(pathname);
+
+  useEffect(() => {
+    if (auth.loading || isPublic) return;
+    if (!auth.user) {
+      void navigate({ to: "/signup", replace: true });
+    } else if (!auth.user.onboarded && !isOnboarding) {
+      void navigate({ to: "/onboarding", replace: true });
+    }
+  }, [auth.loading, auth.user, isPublic, isOnboarding, navigate]);
+
+  // Allow public auth/legal pages immediately
+  if (isPublic) return <>{children}</>;
+
+  // While checking session or redirecting unauthenticated / un-onboarded users, hide all app content
+  if (auth.loading || !auth.user || (!auth.user.onboarded && !isOnboarding)) {
+    return <AuthSplash />;
+  }
+
+  return <>{children}</>;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -151,7 +197,9 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <AuthProvider>
         <StoreProvider>
-          <Outlet />
+          <AuthGate>
+            <Outlet />
+          </AuthGate>
           <Toaster position="top-center" theme="dark" />
         </StoreProvider>
       </AuthProvider>
