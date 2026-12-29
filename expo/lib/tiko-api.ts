@@ -312,7 +312,7 @@ export const tikoApi = {
         } catch (err) {
           lastErr = err;
         }
-        if (attempt < 2) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+        if (attempt < 2) await new Promise((r) => setTimeout(() => r(undefined), 600 * (attempt + 1)));
       }
       if (!ok) throw lastErr instanceof Error ? lastErr : new Error("Upload failed");
       onProgress(Math.min(95, Math.round(((i + 1) / chunkCount) * 95)));

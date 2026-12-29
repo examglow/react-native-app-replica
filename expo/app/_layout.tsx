@@ -54,7 +54,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <TikoAuthProvider>
           <TikoUploadProvider>
-            <StatusBar style="light" backgroundColor="#000000" />
+            <StatusBar style="light" />
             <AuthGate>
               <Stack
                 screenOptions={{

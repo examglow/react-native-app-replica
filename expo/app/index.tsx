@@ -18,7 +18,6 @@ import {
   Text,
   TextInput,
   View,
-  type ViewToken,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -274,7 +273,7 @@ export default function HomeScreen() {
   }, [activeIndex, videos]);
 
   const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    ({ viewableItems }: { viewableItems: Array<{ index?: number | null }> }) => {
       if (viewableItems[0]?.index != null) {
         setActiveIndex(viewableItems[0].index);
       }
