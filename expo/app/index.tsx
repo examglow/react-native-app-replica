@@ -4,7 +4,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
+  Animated,
   Dimensions,
   FlatList,
   Image,
@@ -57,10 +57,10 @@ function VideoSlide({
   isActive,
   isOwn,
   onToggleLike,
+  onDoubleTapLike,
   onToggleSave,
   onToggleFollow,
   onOpenComments,
-  onDelete,
 }: {
   item: FeedVideo;
   height: number;
@@ -68,12 +68,18 @@ function VideoSlide({
   isActive: boolean;
   isOwn: boolean;
   onToggleLike: (v: FeedVideo) => void;
+  onDoubleTapLike: (v: FeedVideo) => void;
   onToggleSave: (v: FeedVideo) => void;
   onToggleFollow: (v: FeedVideo) => void;
   onOpenComments: (v: FeedVideo) => void;
-  onDelete: (v: FeedVideo) => void;
 }) {
   const isImage = item.media_type === "image";
+  const [paused, setPaused] = useState(false);
+  const lastTapRef = useRef(0);
+  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heartScale = useRef(new Animated.Value(0)).current;
+  const heartOpacity = useRef(new Animated.Value(0)).current;
+
   const player = useVideoPlayer(isImage ? null : item.video_url, (p) => {
     p.loop = true;
     p.muted = !isActive;
@@ -82,10 +88,14 @@ function VideoSlide({
   });
 
   useEffect(() => {
+    if (!isActive) setPaused(false);
+  }, [isActive]);
+
+  useEffect(() => {
     if (isImage || !player) return;
     player.muted = !isActive;
     player.volume = 1;
-    if (isActive) {
+    if (isActive && !paused) {
       try {
         player.play();
       } catch {}
@@ -94,7 +104,54 @@ function VideoSlide({
         player.pause();
       } catch {}
     }
-  }, [isActive, isImage, player]);
+  }, [isActive, isImage, paused, player]);
+
+  useEffect(() => {
+    return () => {
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+    };
+  }, []);
+
+  function triggerHeartBurst() {
+    heartScale.setValue(0.3);
+    heartOpacity.setValue(1);
+    Animated.parallel([
+      Animated.spring(heartScale, {
+        toValue: 1.15,
+        friction: 5,
+        tension: 120,
+        useNativeDriver: true,
+      }),
+      Animated.sequence([
+        Animated.delay(220),
+        Animated.timing(heartOpacity, {
+          toValue: 0,
+          duration: 380,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start();
+  }
+
+  function handleMediaTap() {
+    const now = Date.now();
+    if (now - lastTapRef.current < 260) {
+      if (singleTapTimerRef.current) {
+        clearTimeout(singleTapTimerRef.current);
+        singleTapTimerRef.current = null;
+      }
+      lastTapRef.current = 0;
+      triggerHeartBurst();
+      onDoubleTapLike(item);
+      return;
+    }
+    lastTapRef.current = now;
+    if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+    singleTapTimerRef.current = setTimeout(() => {
+      singleTapTimerRef.current = null;
+      if (!isImage) setPaused((p) => !p);
+    }, 260);
+  }
 
   const caption = cleanCaption(item);
   const avatar = item.creator_avatar ? resolveMediaUrl(item.creator_avatar) : "";
@@ -126,6 +183,27 @@ function VideoSlide({
           allowsPictureInPicture={false}
         />
       )}
+
+      {/* Full-screen tap surface: single tap pauses/plays, double tap likes */}
+      <Pressable style={StyleSheet.absoluteFill} onPress={handleMediaTap}>
+        {paused && !isImage ? (
+          <View style={styles.pauseOverlay} pointerEvents="none">
+            <View style={styles.pauseCircle}>
+              <Ionicons name="play" size={38} color="rgba(255,255,255,0.9)" style={{ marginLeft: 4 }} />
+            </View>
+          </View>
+        ) : null}
+
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.heartBurst,
+            { opacity: heartOpacity, transform: [{ scale: heartScale }] },
+          ]}
+        >
+          <Ionicons name="heart" size={110} color="#ef4444" />
+        </Animated.View>
+      </Pressable>
 
       {/* Bottom-left creator handle + caption (no view count) */}
       <View style={[styles.metaCol, { bottom: bottomInset }]} pointerEvents="box-none">
@@ -189,12 +267,6 @@ function VideoSlide({
         <Pressable style={styles.actionBtn} onPress={handleShare}>
           <Ionicons name="arrow-redo-outline" size={28} color="#ffffff" />
         </Pressable>
-
-        {isOwn ? (
-          <Pressable style={styles.actionBtn} onPress={() => onDelete(item)}>
-            <Ionicons name="trash-outline" size={25} color="#ffffff" />
-          </Pressable>
-        ) : null}
       </View>
     </View>
   );
@@ -312,18 +384,24 @@ export default function HomeScreen() {
   }
 
   async function handleToggleLike(v: FeedVideo) {
-    const res = (await tikoApi.likeVideo(v.id)) as { liked?: boolean; like_count?: number };
+    const res = (await tikoApi.likeVideo(v.id)) as { liked?: boolean; count?: number; like_count?: number };
+    const nextCount = res.count ?? res.like_count;
     setVideos((prev) =>
       prev.map((item) =>
         item.id === v.id
           ? {
               ...item,
               liked_by_user: res.liked ? 1 : 0,
-              like_count: res.like_count ?? Math.max(0, item.like_count + (res.liked ? 1 : -1)),
+              like_count: nextCount ?? Math.max(0, item.like_count + (res.liked ? 1 : -1)),
             }
           : item,
       ),
     );
+  }
+
+  async function handleDoubleTapLike(v: FeedVideo) {
+    if (v.liked_by_user) return;
+    await handleToggleLike(v);
   }
 
   async function handleToggleSave(v: FeedVideo) {
@@ -350,20 +428,6 @@ export default function HomeScreen() {
           : item,
       ),
     );
-  }
-
-  function handleDelete(v: FeedVideo) {
-    Alert.alert("Delete post?", "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: async () => {
-          await tikoApi.deleteVideo(v.id);
-          setVideos((prev) => prev.filter((item) => item.id !== v.id));
-        },
-      },
-    ]);
   }
 
   async function openComments(v: FeedVideo) {
@@ -398,14 +462,15 @@ export default function HomeScreen() {
   }
 
   async function likeComment(c: CommentItem) {
-    const res = (await tikoApi.toggleCommentLike(c.id)) as { liked?: boolean; like_count?: number };
+    const res = (await tikoApi.toggleCommentLike(c.id)) as { liked?: boolean; count?: number; like_count?: number };
+    const nextCount = res.count ?? res.like_count;
     setComments((prev) =>
       prev.map((item) =>
         item.id === c.id
           ? {
               ...item,
               liked_by_user: res.liked ? 1 : 0,
-              like_count: res.like_count ?? Math.max(0, (item.like_count || 0) + (res.liked ? 1 : -1)),
+              like_count: nextCount ?? Math.max(0, (item.like_count || 0) + (res.liked ? 1 : -1)),
             }
           : item,
       ),
@@ -476,10 +541,10 @@ export default function HomeScreen() {
                 isActive={index === activeIndex && !commentVideo && !algoOpen}
                 isOwn={item.creator_id === user?.userId}
                 onToggleLike={handleToggleLike}
+                onDoubleTapLike={handleDoubleTapLike}
                 onToggleSave={handleToggleSave}
                 onToggleFollow={handleToggleFollow}
                 onOpenComments={openComments}
-                onDelete={handleDelete}
               />
             )}
           />
@@ -748,6 +813,34 @@ const styles = StyleSheet.create({
   feedArea: { flex: 1, backgroundColor: "#000000" },
   slide: { width: "100%", backgroundColor: "#000000", justifyContent: "center" },
   media: { width: "100%", height: "100%" },
+  pauseOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pauseCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heartBurst: {
+    position: "absolute",
+    top: "50%",
+    left: "50%",
+    marginTop: -55,
+    marginLeft: -55,
+    shadowColor: "#000000",
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+  },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
   emptyTitle: { color: "#a1a1aa", fontSize: 16, fontWeight: "600" },
   emptyBtn: { backgroundColor: "#ffffff", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999 },

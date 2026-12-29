@@ -1,5 +1,5 @@
 import { setAudioModeAsync } from "expo-audio";
-import { router, Stack, usePathname } from "expo-router";
+import { router, Stack, useGlobalSearchParams, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -13,16 +13,18 @@ import { TikoUploadProvider } from "@/lib/tiko-upload";
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useTikoAuth();
   const pathname = usePathname();
+  const params = useGlobalSearchParams<{ add?: string }>();
   const isAuthScreen = pathname === "/signup" || pathname === "/signin";
+  const isAddingAccount = params.add === "1";
 
   useEffect(() => {
     if (loading) return;
     if (!user && !isAuthScreen) {
       router.replace("/signup");
-    } else if (user && isAuthScreen) {
+    } else if (user && isAuthScreen && !isAddingAccount) {
       router.replace("/");
     }
-  }, [loading, user, isAuthScreen]);
+  }, [loading, user, isAuthScreen, isAddingAccount]);
 
   useEffect(() => {
     if (!user) return;

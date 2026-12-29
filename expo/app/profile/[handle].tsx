@@ -28,6 +28,7 @@ type ProfileData = {
   bio: string;
   followers_count: number;
   following_count: number;
+  videos_count?: number;
   total_likes: number;
   total_views: number;
   is_following: boolean;
@@ -153,8 +154,8 @@ export default function ProfileScreen() {
               <Text style={styles.statLabel}>Likes</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={styles.statNum}>{profile.total_views ?? 0}</Text>
-              <Text style={styles.statLabel}>Views</Text>
+              <Text style={styles.statNum}>{profile.videos_count ?? videos.length}</Text>
+              <Text style={styles.statLabel}>Videos</Text>
             </View>
           </View>
 

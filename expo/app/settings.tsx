@@ -36,6 +36,7 @@ type SubPage =
   | "hidden-words"
   | "accessibility"
   | "language"
+  | "switch"
   | "help";
 
 type BlockedUser = {
@@ -84,7 +85,8 @@ function Row({
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { user, updateProfile, signOut } = useTikoAuth();
+  const { user, savedAccounts, switchAccount, removeSavedAccount, updateProfile, signOut } =
+    useTikoAuth();
   const [page, setPage] = useState<SubPage>("main");
   const [query, setQuery] = useState("");
 
@@ -231,6 +233,7 @@ export default function SettingsScreen() {
     "hidden-words": "Hidden Words",
     accessibility: "Accessibility",
     language: "Language",
+    switch: "Switch account",
     help: "Help Center",
   };
 
@@ -444,6 +447,14 @@ export default function SettingsScreen() {
               icon="shield-checkmark-outline"
               label="Privacy Policy"
               onPress={() => void WebBrowser.openBrowserAsync(`${API_BASE}/privacy`)}
+            />
+          ) : null}
+          {matches("Switch account", "accounts") ? (
+            <Row
+              icon="people-outline"
+              label="Switch account"
+              desc={savedAccounts.length > 1 ? `${savedAccounts.length} accounts` : `@${user?.handle || "user"}`}
+              onPress={() => setPage("switch")}
             />
           ) : null}
           <Row
@@ -806,6 +817,55 @@ export default function SettingsScreen() {
               {language === lang ? <Ionicons name="checkmark" size={20} color="#ef4444" /> : null}
             </Pressable>
           ))}
+        </ScrollView>
+      ) : page === "switch" ? (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          {savedAccounts.map((acc) => {
+            const active = acc.userId === user?.userId;
+            const av = resolveMediaUrl(acc.avatar);
+            return (
+              <Pressable
+                key={acc.userId}
+                style={styles.row}
+                onPress={async () => {
+                  if (active) return;
+                  await switchAccount(acc.userId);
+                  router.replace("/");
+                }}
+              >
+                {av ? (
+                  <Image source={{ uri: av }} style={styles.blockAvatar} />
+                ) : (
+                  <View style={[styles.blockAvatar, styles.blockAvatarFb]}>
+                    <Text style={{ color: "#fff", fontWeight: "700" }}>
+                      {(acc.name || acc.handle || "U").slice(0, 1).toUpperCase()}
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.rowBody}>
+                  <Text style={styles.rowText}>{acc.name || acc.handle}</Text>
+                  <Text style={styles.rowSub}>@{acc.handle}</Text>
+                </View>
+                {active ? (
+                  <Ionicons name="checkmark-circle" size={22} color="#22c55e" />
+                ) : (
+                  <Pressable
+                    hitSlop={10}
+                    onPress={() => void removeSavedAccount(acc.userId)}
+                  >
+                    <Ionicons name="close-circle-outline" size={20} color="#71717a" />
+                  </Pressable>
+                )}
+              </Pressable>
+            );
+          })}
+
+          <Pressable
+            style={[styles.primaryBtn, { marginTop: 16 }]}
+            onPress={() => router.push("/signin?add=1")}
+          >
+            <Text style={styles.primaryBtnText}>+ Add account</Text>
+          </Pressable>
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll}>

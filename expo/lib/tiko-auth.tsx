@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 
 import { SESSION_KEY, tikoApi } from "./tiko-api";
 
+const SAVED_ACCOUNTS_KEY = "tiko_saved_accounts";
+
 export type TikoUser = {
   userId: string;
   name: string;
@@ -19,10 +21,16 @@ export type TikoUser = {
 
 type AuthCtx = {
   user: TikoUser | null;
+  savedAccounts: TikoUser[];
   loading: boolean;
   signUpWithEmail: (email: string) => Promise<{ ok: boolean; error?: string }>;
-  signInWithEmail: (email: string, password?: string) => Promise<{ ok: boolean; error?: string; needsPassword?: boolean }>;
+  signInWithEmail: (
+    email: string,
+    password?: string,
+  ) => Promise<{ ok: boolean; error?: string; needsPassword?: boolean }>;
   signInWithOAuthSession: (encodedBase64: string) => Promise<{ ok: boolean; error?: string }>;
+  switchAccount: (userId: string) => Promise<void>;
+  removeSavedAccount: (userId: string) => Promise<void>;
   updateProfile: (fields: Partial<TikoUser>) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -39,7 +47,7 @@ function genHandle(email: string) {
 
 function decodeBase64(input: string): string {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
-  let str = input.replace(/=+$/, "");
+  const str = input.replace(/=+$/, "");
   let output = "";
   for (let bc = 0, bs = 0, idx = 0; idx < str.length; ) {
     const buffer = chars.indexOf(str.charAt(idx++));
@@ -52,19 +60,36 @@ function decodeBase64(input: string): string {
 
 export function TikoAuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<TikoUser | null>(null);
+  const [savedAccounts, setSavedAccounts] = useState<TikoUser[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    AsyncStorage.getItem(SESSION_KEY)
-      .then((raw) => {
-        if (raw) setUser(JSON.parse(raw) as TikoUser);
+    Promise.all([
+      AsyncStorage.getItem(SESSION_KEY),
+      AsyncStorage.getItem(SAVED_ACCOUNTS_KEY),
+    ])
+      .then(([raw, savedRaw]) => {
+        const current = raw ? (JSON.parse(raw) as TikoUser) : null;
+        let list: TikoUser[] = savedRaw ? (JSON.parse(savedRaw) as TikoUser[]) : [];
+        if (current && !list.some((a) => a.userId === current.userId)) {
+          list = [current, ...list];
+        }
+        setUser(current);
+        setSavedAccounts(list);
       })
       .finally(() => setLoading(false));
   }, []);
 
+  async function persistSaved(list: TikoUser[]) {
+    setSavedAccounts(list);
+    await AsyncStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(list));
+  }
+
   async function save(u: TikoUser) {
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(u));
     setUser(u);
+    const nextList = [u, ...savedAccounts.filter((a) => a.userId !== u.userId)];
+    await persistSaved(nextList);
   }
 
   async function signUpWithEmail(email: string) {
@@ -92,14 +117,7 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
       bio: "",
       onboarded: true,
     };
-    const dbUser = (await tikoApi.upsertUser(draft)) as {
-      id?: string;
-      name?: string;
-      handle?: string;
-      avatar?: string;
-      cover?: string;
-      bio?: string;
-    };
+    const dbUser = (await tikoApi.upsertUser(draft)) as Partial<TikoUser> & { id?: string };
     await save({
       ...draft,
       userId: dbUser?.id || draft.userId,
@@ -160,6 +178,18 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function switchAccount(userId: string) {
+    const target = savedAccounts.find((a) => a.userId === userId);
+    if (!target) return;
+    await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(target));
+    setUser(target);
+  }
+
+  async function removeSavedAccount(userId: string) {
+    const next = savedAccounts.filter((a) => a.userId !== userId);
+    await persistSaved(next);
+  }
+
   async function updateProfile(fields: Partial<TikoUser>) {
     if (!user) return;
     const next = { ...user, ...fields };
@@ -176,10 +206,13 @@ export function TikoAuthProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider
       value={{
         user,
+        savedAccounts,
         loading,
         signUpWithEmail,
         signInWithEmail,
         signInWithOAuthSession,
+        switchAccount,
+        removeSavedAccount,
         updateProfile,
         signOut,
       }}

@@ -1,5 +1,6 @@
 import { defineEventHandler, getHeader, getQuery } from "h3";
 import { ensureSchema, getDb } from "../../../../lib/db";
+import { scoreSearchMatch } from "../../../../lib/fuzzy-search";
 
 export default defineEventHandler(async (event) => {
   await ensureSchema();
@@ -56,11 +57,6 @@ export default defineEventHandler(async (event) => {
     params.push(creatorId);
     where += ` AND v.creator_id = $${params.length}`;
   }
-  if (search) {
-    params.push(`%${search}%`);
-    const p = `$${params.length}`;
-    where += ` AND (v.title ILIKE ${p} OR v.description ILIKE ${p} OR v.category ILIKE ${p} OR u.name ILIKE ${p} OR u.handle ILIKE ${p})`;
-  }
 
   const { rows } = await db.query(
     `SELECT
@@ -90,6 +86,24 @@ export default defineEventHandler(async (event) => {
      ORDER BY v.created_at DESC`,
     params
   );
+
+  // Typo-tolerant precise search across captions, titles, categories, and creator names/handles
+  if (search) {
+    return rows
+      .map((row) => ({
+        row,
+        score: scoreSearchMatch(search, [
+          { text: row.description, weight: 1.1 },
+          { text: row.title, weight: 1.1 },
+          { text: row.creator_handle, weight: 1.05 },
+          { text: row.creator_name, weight: 1.0 },
+          { text: row.category, weight: 0.9 },
+        ]),
+      }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.row);
+  }
 
   // For Home feed (no explicit creatorId/category/search): shuffle videos so order is NEVER
   // strictly "who posted first", while blending in the user's algorithm preferences & watch intent.

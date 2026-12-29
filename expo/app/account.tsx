@@ -235,8 +235,8 @@ export default function AccountScreen() {
               <Text style={styles.statLabel}>Likes</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={styles.statNum}>{stats.total_views ?? 0}</Text>
-              <Text style={styles.statLabel}>Views</Text>
+              <Text style={styles.statNum}>{stats.videos_count ?? videos.length}</Text>
+              <Text style={styles.statLabel}>Videos</Text>
             </View>
           </View>
         </View>
