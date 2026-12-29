@@ -24,11 +24,11 @@ export function Logo() {
   );
 }
 
-/** A screen at phone width; `nav` leaves room for the floating bottom bar. */
+/** A screen at phone width; `nav` leaves room for the fixed bottom bar. */
 export function Screen({ children, nav = false }: { children: ReactNode; nav?: boolean }) {
   return (
     <div
-      className={cn("relative mx-auto min-h-dvh w-full max-w-[430px]", nav && "pb-28")}
+      className={cn("relative mx-auto min-h-dvh w-full max-w-[430px]", nav && "pb-20")}
       style={{ backgroundColor: "var(--tiko-bg, #000000)" }}
     >
       {children}
@@ -50,41 +50,34 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="z-40"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-white/10 bg-black/95 backdrop-blur-xl"
       style={{
-        position: "fixed",
-        left: "50%",
-        bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
-        transform: "translate3d(-50%, 0, 0)",
-        WebkitTransform: "translate3d(-50%, 0, 0)",
-        willChange: "transform",
-        maxWidth: "calc(100vw - 1.5rem)",
+        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        WebkitBackdropFilter: "blur(20px)",
+        transform: "translate3d(0, 0, 0)",
+        WebkitTransform: "translate3d(0, 0, 0)",
       }}
     >
-      <div
-        className="flex items-center gap-1 rounded-full border border-white/10 bg-black/65 px-2 py-2 shadow-2xl backdrop-blur-2xl"
-        style={{
-          WebkitBackdropFilter: "blur(24px)",
-        }}
-      >
+      <div className="flex h-14 items-center justify-around px-2">
         {navItems.map(({ to, label, icon: Icon, fill }) => (
           <Link
             key={to}
             to={to}
             activeOptions={{ exact: true, includeSearch: false }}
-            activeProps={{ className: "text-white bg-white/15" }}
-            inactiveProps={{ className: "text-zinc-400 hover:text-white" }}
-            className="relative flex flex-col items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-medium transition-all"
+            activeProps={{ className: "text-white" }}
+            inactiveProps={{ className: "text-zinc-500 hover:text-zinc-200" }}
+            className="relative flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors"
+            aria-label={label}
           >
             <span className="relative">
-              <Icon className="size-5" {...(fill ? { fill: "currentColor" } : {})} />
+              <Icon className="size-6" {...(fill ? { fill: "currentColor" } : {})} />
               {to === "/notifications" && unread > 0 ? (
                 <span className="absolute -top-1.5 -right-2 min-w-[16px] rounded-full bg-red-500 px-1 text-center text-[9px] leading-4 font-semibold text-white">
                   {unread > 99 ? "99+" : unread}
                 </span>
               ) : null}
             </span>
-            <span>{label}</span>
+            <span className="text-[10px] font-medium leading-none">{label}</span>
           </Link>
         ))}
       </div>

@@ -246,7 +246,7 @@ function AlgorithmPanel({
         {/* Header */}
         <div
           className="flex shrink-0 items-center justify-between px-4 pb-3"
-          style={{ paddingTop: "calc(2rem + env(safe-area-inset-top, 0px))" }}
+          style={{ paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))" }}
         >
           <button
             type="button"
@@ -458,7 +458,7 @@ function HomeSearchOverlay({
     <div className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-black/98 backdrop-blur-xl">
       <div
         className="flex shrink-0 items-center gap-2 border-b border-zinc-800 px-4 pb-3"
-        style={{ paddingTop: "calc(2rem + env(safe-area-inset-top, 0px))" }}
+        style={{ paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))" }}
       >
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-zinc-900 px-4 py-2.5">
           <Search className="size-4 shrink-0 text-zinc-400" />
@@ -1148,7 +1148,7 @@ function VideoCard({
       {!commentsOpen && (
         <div
           className="pointer-events-auto absolute right-20 left-4 z-30"
-          style={{ bottom: "calc(5.8rem + env(safe-area-inset-bottom, 0px))" }}
+          style={{ bottom: "calc(4.4rem + env(safe-area-inset-bottom, 0px))" }}
         >
           <Link
             to="/profile/$handle"
@@ -1182,7 +1182,7 @@ function VideoCard({
       {!commentsOpen && (
         <div
           className="absolute right-3 z-30 flex flex-col items-center gap-4"
-          style={{ bottom: "calc(5.8rem + env(safe-area-inset-bottom, 0px))" }}
+          style={{ bottom: "calc(4.4rem + env(safe-area-inset-bottom, 0px))" }}
         >
           {!isOwnVideo && (
             <div className="relative mb-1">
@@ -1287,7 +1287,7 @@ function UploadProgressBanner({
   return (
     <div
       className="fixed left-1/2 z-40 w-full max-w-[406px] -translate-x-1/2 space-y-2 px-2"
-      style={{ top: "calc(5.2rem + env(safe-area-inset-top, 0px))" }}
+      style={{ top: "calc(3.4rem + env(safe-area-inset-top, 0px))" }}
     >
       {jobs.map((job) => {
         const thumb = job.input.coverPreviewUrl || job.input.previewUrl;
@@ -1498,7 +1498,7 @@ function Home() {
       {!commentsOpenFor && !algorithmOpen && !searchOpen && (
         <div
           className="pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex max-w-[430px] items-center justify-between px-4"
-          style={{ paddingTop: "calc(1.75rem + env(safe-area-inset-top, 0px))" }}
+          style={{ paddingTop: "calc(0.25rem + env(safe-area-inset-top, 0px))" }}
         >
           <button
             type="button"
