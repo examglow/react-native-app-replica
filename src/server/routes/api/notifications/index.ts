@@ -16,10 +16,14 @@ export default defineEventHandler(async (event) => {
   const { countOnly } = getQuery(event) as { countOnly?: string };
   if (countOnly === "1") {
     const { rows } = await db.query(
-      `SELECT COUNT(*)::int AS unread FROM notifications WHERE user_id = $1 AND read = false`,
+      `SELECT
+         (SELECT COUNT(*)::int FROM notifications WHERE user_id = $1 AND read = false) AS unread_notifs,
+         (SELECT COUNT(*)::int FROM messages WHERE recipient_id = $1 AND read = false) AS unread_messages`,
       [userId]
     );
-    return { unread: rows[0]?.unread ?? 0 };
+    const notifs = rows[0]?.unread_notifs ?? 0;
+    const msgs = rows[0]?.unread_messages ?? 0;
+    return { unread: notifs + msgs, unreadNotifs: notifs, unreadMessages: msgs };
   }
 
   const { rows } = await db.query(

@@ -7,6 +7,16 @@ export type AppPreferences = {
   showDescriptions: boolean;
   highContrast: boolean;
   reducedMotion: boolean;
+  hideLikeCounts: boolean;
+  notifLikes: boolean;
+  notifComments: boolean;
+  notifFollows: boolean;
+  notifMessages: boolean;
+  allowMessagesFrom: "everyone" | "following" | "off";
+  allowCommentsDefault: boolean;
+  allowReuseDefault: boolean;
+  hiddenWords: string[];
+  language: string;
 };
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
@@ -18,6 +28,16 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   showDescriptions: true,
   highContrast: false,
   reducedMotion: false,
+  hideLikeCounts: false,
+  notifLikes: true,
+  notifComments: true,
+  notifFollows: true,
+  notifMessages: true,
+  allowMessagesFrom: "everyone",
+  allowCommentsDefault: true,
+  allowReuseDefault: true,
+  hiddenWords: [],
+  language: "English",
 };
 
 const PREFS_KEY = "tiko_preferences";
@@ -43,7 +63,6 @@ export function applyPreferences(prefs: AppPreferences): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
 
-  // Text size scaling
   const sizes: Record<AppPreferences["textSize"], string> = {
     small: "14px",
     default: "16px",
@@ -51,7 +70,6 @@ export function applyPreferences(prefs: AppPreferences): void {
   };
   root.style.fontSize = sizes[prefs.textSize] ?? "16px";
 
-  // Theme background
   let bg = "#000000";
   if (prefs.theme === "charcoal") {
     bg = "#121214";
@@ -64,7 +82,6 @@ export function applyPreferences(prefs: AppPreferences): void {
   root.style.setProperty("--tiko-bg", bg);
   document.body.style.backgroundColor = bg;
 
-  // Accessibility classes
   root.classList.toggle("tiko-high-contrast", Boolean(prefs.highContrast));
   root.classList.toggle("tiko-reduced-motion", Boolean(prefs.reducedMotion));
 }

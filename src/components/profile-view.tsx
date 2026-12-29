@@ -1,11 +1,21 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Camera, EllipsisVertical, Eye, Play } from "lucide-react";
+import {
+  Camera,
+  Eye,
+  MessageCircle,
+  Pencil,
+  Play,
+  Settings,
+  Share2,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { BackButton, ProfileSkeleton, Screen, Verified } from "@/components/reelmark";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { deleteDraft, listDrafts, type PostDraft } from "@/lib/drafts";
 import { useUpload, type UploadJob } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
@@ -61,8 +71,11 @@ export type Person = {
 
 const TABS = [
   ["videos", "Videos"],
+  ["drafts", "Drafts"],
   ["liked", "Liked"],
 ] as const;
+
+type ProfileTab = "videos" | "drafts" | "liked";
 
 function VideoGrid({
   videos,
@@ -130,9 +143,11 @@ function VideoGrid({
                   <span className="mt-0.5 text-[10px] text-zinc-200">
                     {job.status === "done"
                       ? "Posted!"
-                      : job.status === "publishing"
-                        ? "Publishing…"
-                        : "Uploading…"}
+                      : job.status === "processing"
+                        ? "Processing…"
+                        : job.status === "publishing"
+                          ? "Publishing…"
+                          : "Uploading…"}
                   </span>
                   <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/20">
                     <div
@@ -203,6 +218,59 @@ function VideoGrid({
   );
 }
 
+function DraftsGrid({
+  drafts,
+  onDelete,
+}: {
+  drafts: PostDraft[];
+  onDelete: (id: string) => void;
+}) {
+  if (drafts.length === 0) {
+    return <p className="py-16 text-center text-[14px] text-zinc-500">No drafts saved yet.</p>;
+  }
+  return (
+    <div className="grid grid-cols-3 gap-1">
+      {drafts.map((d) => (
+        <div
+          key={d.id}
+          className="relative overflow-hidden rounded-sm bg-zinc-950"
+          style={{ aspectRatio: "9/16" }}
+        >
+          <Link to="/post" search={{ draft: d.id }} className="block size-full">
+            {d.coverDataUrl ? (
+              <img src={d.coverDataUrl} alt="" className="size-full object-contain opacity-85" />
+            ) : (
+              <div className="flex size-full items-center justify-center bg-zinc-900 text-[11px] text-zinc-400">
+                {d.mediaType === "video" ? "Video Draft" : "Photo Draft"}
+              </div>
+            )}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+            <span className="absolute top-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+              DRAFT
+            </span>
+            {d.caption && (
+              <span className="absolute right-1.5 bottom-1.5 left-1.5 truncate text-[10px] text-white">
+                {d.caption}
+              </span>
+            )}
+          </Link>
+          <button
+            type="button"
+            aria-label="Delete draft"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(d.id);
+            }}
+            className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-black/70 text-zinc-300 hover:text-red-400"
+          >
+            <Trash2 className="size-3" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ProfileView({
   person,
   tab: rawTab,
@@ -216,15 +284,18 @@ export function ProfileView({
   const upload = useUpload();
   const navigate = useNavigate();
 
+  const initialTab: ProfileTab =
+    rawTab === "liked" ? "liked" : rawTab === "drafts" ? "drafts" : "videos";
+
   const [loading, setLoading] = useState(true);
   const [notFoundUser, setNotFoundUser] = useState(false);
-  const [tab, setTab] = useState<"videos" | "liked">(rawTab === "liked" ? "liked" : "videos");
-  const [editing, setEditing] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [tab, setTab] = useState<ProfileTab>(initialTab);
+  const [editing, setEditing] = useState(rawTab === "edit");
 
   const [dbUser, setDbUser] = useState<DBUser | null>(null);
   const [videos, setVideos] = useState<FeedVideo[]>([]);
   const [likedVideos, setLikedVideos] = useState<FeedVideo[]>([]);
+  const [drafts, setDrafts] = useState<PostDraft[]>([]);
   const [videosLoading, setVideosLoading] = useState(true);
   const [following, setFollowing] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -243,6 +314,12 @@ export function ProfileView({
 
   const isActualSelf =
     self || Boolean(auth.user && dbUser && auth.user.userId === dbUser.id);
+
+  useEffect(() => {
+    if (rawTab === "drafts") setTab("drafts");
+    else if (rawTab === "liked") setTab("liked");
+    else if (rawTab === "edit" && isActualSelf) openEdit();
+  }, [rawTab]);
 
   // Load real user profile from PostgreSQL
   useEffect(() => {
@@ -292,7 +369,7 @@ export function ProfileView({
     };
   }, [self, auth.user?.userId, person.handle]);
 
-  // Load real videos & liked videos
+  // Load real videos, liked videos, and drafts
   useEffect(() => {
     const targetId = self ? auth.user?.userId ?? "" : dbUser?.id ?? "";
     if (!targetId) {
@@ -322,6 +399,12 @@ export function ProfileView({
           setLikedVideos(Array.isArray(all) ? all.filter((v) => v.liked_by_user === 1) : []);
         })
         .catch(() => {});
+    }
+
+    if (isActualSelf && auth.user?.userId) {
+      listDrafts(auth.user.userId).then((items) => {
+        if (active) setDrafts(items);
+      });
     }
 
     return () => {
@@ -354,7 +437,7 @@ export function ProfileView({
   const followingCount = dbUser?.following_count ?? 0;
   const totalLikes = dbUser?.total_likes ?? videos.reduce((s, v) => s + (v.like_count ?? 0), 0);
 
-  const openEdit = () => {
+  function openEdit() {
     setEditName(displayName);
     setEditHandle(displayHandle);
     setEditBio(displayBio);
@@ -362,9 +445,8 @@ export function ProfileView({
     setEditCover(displayCover);
     setAvatarFile(null);
     setCoverFile(null);
-    setMenuOpen(false);
     setEditing(true);
-  };
+  }
 
   const saveProfile = async () => {
     setSaving(true);
@@ -413,7 +495,6 @@ export function ProfileView({
           : prev,
       );
       setEditing(false);
-      toast("Profile updated");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save profile");
     } finally {
@@ -428,133 +509,83 @@ export function ProfileView({
         await navigator.share({ title: `@${displayHandle} on Tiko`, url });
       } else {
         await navigator.clipboard.writeText(url);
-        toast("Profile link copied");
+        toast("Link copied");
       }
     } catch {
       try {
         await navigator.clipboard.writeText(url);
-        toast("Profile link copied");
+        toast("Link copied");
       } catch {
-        toast(url);
+        // ignore
       }
     }
-    setMenuOpen(false);
   };
 
-  const handleToggleBlock = async () => {
-    if (!auth.user) {
-      toast("Sign in first");
-      void navigate({ to: "/signin" });
-      return;
-    }
-    if (!dbUser?.id) return;
-    const res = await api.toggleBlock(dbUser.id);
-    if (typeof res?.blocked === "boolean") {
-      setBlocked(res.blocked);
-      if (res.blocked) setFollowing(false);
-      toast(res.blocked ? `Blocked @${displayHandle}` : `Unblocked @${displayHandle}`);
-    }
-    setMenuOpen(false);
+  const handleDeleteDraft = async (id: string) => {
+    await deleteDraft(id);
+    setDrafts((prev) => prev.filter((d) => d.id !== id));
   };
-
-  const selfMenu = [
-    { label: "Edit Profile", action: openEdit },
-    { label: "Share Profile", action: copyProfileLink },
-    { label: "Copy Profile Link", action: copyProfileLink },
-    {
-      label: "Settings & Privacy",
-      action: () => {
-        setMenuOpen(false);
-        void navigate({ to: "/settings" });
-      },
-    },
-  ];
-  const otherMenu = [
-    { label: "Copy Profile Link", action: copyProfileLink },
-    {
-      label: "Report",
-      action: () => {
-        toast("Report submitted");
-        setMenuOpen(false);
-      },
-    },
-    {
-      label: blocked ? "Unblock Account" : "Block Account",
-      action: handleToggleBlock,
-      danger: !blocked,
-    },
-  ];
 
   return (
     <Screen nav={self}>
-      {/* Bottom-sheet menu */}
-      {menuOpen && (
-        <>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={() => setMenuOpen(false)}
-            className="fixed inset-0 z-40 bg-black/50"
-          />
-          <div className="fixed bottom-0 left-1/2 z-50 w-full max-w-[430px] -translate-x-1/2 rounded-t-2xl bg-zinc-900 pb-8">
-            <div className="mx-auto mt-3 mb-2 h-1 w-10 rounded-full bg-zinc-700" />
-            {(isActualSelf ? selfMenu : otherMenu).map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={item.action}
-                className={cn(
-                  "flex w-full items-center border-b border-zinc-800 px-6 py-4 text-[16px] last:border-0",
-                  "danger" in item && item.danger ? "text-red-500" : "text-white",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setMenuOpen(false)}
-              className="flex w-full items-center justify-center px-6 py-4 text-[16px] font-semibold text-zinc-400"
-            >
-              Cancel
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* Cover + avatar */}
-      <div className="relative">
-        {displayCover ? (
-          <img src={displayCover} alt="" fetchPriority="high" className="h-40 w-full object-cover" />
-        ) : (
-          <div className="h-40 w-full bg-zinc-900" />
-        )}
-        <div
-          className="absolute inset-x-0 top-0 flex items-center justify-between px-3"
-          style={{ paddingTop: "calc(2rem + env(safe-area-inset-top, 0px))" }}
-        >
-          {self ? <span /> : <BackButton className="bg-black/40 text-white backdrop-blur-sm" />}
-          <button
-            type="button"
-            aria-label="Profile options"
-            onClick={() => setMenuOpen(true)}
-            className="flex size-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm"
-          >
-            <EllipsisVertical className="size-5" />
-          </button>
-        </div>
-        <div className="absolute right-4 -bottom-10">
-          {displayAvatar ? (
-            <img
-              src={displayAvatar}
-              alt={displayName}
-              className="size-20 rounded-full border-2 border-white object-cover"
-            />
+      {/* Small breathing space at top so banner sits cleanly below status bar */}
+      <div style={{ paddingTop: "calc(1.25rem + env(safe-area-inset-top, 0px))" }}>
+        {/* Cover + avatar */}
+        <div className="relative">
+          {displayCover ? (
+            <img src={displayCover} alt="" fetchPriority="high" className="h-40 w-full object-cover" />
           ) : (
-            <span className="flex size-20 items-center justify-center rounded-full border-2 border-white bg-zinc-800 text-xl font-semibold text-white">
-              {(displayName || displayHandle || "?").charAt(0).toUpperCase()}
-            </span>
+            <div className="h-40 w-full bg-zinc-900" />
           )}
+
+          {/* Top bar over banner: Settings (left) + Pencil edit (right) on own profile */}
+          <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-3">
+            {isActualSelf ? (
+              <Link
+                to="/settings"
+                aria-label="Settings and privacy"
+                className="flex size-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
+              >
+                <Settings className="size-5" />
+              </Link>
+            ) : (
+              <BackButton className="bg-black/45 text-white backdrop-blur-sm" />
+            )}
+
+            {isActualSelf ? (
+              <button
+                type="button"
+                aria-label="Edit profile"
+                onClick={openEdit}
+                className="flex size-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
+              >
+                <Pencil className="size-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Share profile"
+                onClick={copyProfileLink}
+                className="flex size-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
+              >
+                <Share2 className="size-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="absolute right-4 -bottom-10">
+            {displayAvatar ? (
+              <img
+                src={displayAvatar}
+                alt={displayName}
+                className="size-20 rounded-full border-2 border-white object-cover"
+              />
+            ) : (
+              <span className="flex size-20 items-center justify-center rounded-full border-2 border-white bg-zinc-800 text-xl font-semibold text-white">
+                {(displayName || displayHandle || "?").charAt(0).toUpperCase()}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -567,33 +598,45 @@ export function ProfileView({
           </h1>
           <p className="text-[13px] text-zinc-400">@{displayHandle}</p>
           {displayBio ? (
-            <p className="mt-1 max-w-[72%] text-[13px] text-zinc-300">{displayBio}</p>
+            <p className="mt-1 max-w-[74%] text-[13px] text-zinc-300">{displayBio}</p>
           ) : null}
         </div>
 
-        {/* Stats */}
-        <div className="mt-3 flex items-center gap-5">
-          {[
-            { label: "Videos", val: videoCount },
-            { label: "Followers", val: followerCount },
-            { label: "Following", val: followingCount },
-            { label: "Likes", val: totalLikes },
-          ].map((s) => (
-            <span key={s.label} className="flex flex-col items-center">
-              <b className="text-[15px] font-bold text-white">{fmt(s.val)}</b>
-              <span className="text-[11px] text-zinc-400">{s.label}</span>
-            </span>
-          ))}
+        {/* Stats row + Share icon tucked cleanly on the right for own profile */}
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-5">
+            {[
+              { label: "Videos", val: videoCount },
+              { label: "Followers", val: followerCount },
+              { label: "Following", val: followingCount },
+              { label: "Likes", val: totalLikes },
+            ].map((s) => (
+              <span key={s.label} className="flex flex-col items-center">
+                <b className="text-[15px] font-bold text-white">{fmt(s.val)}</b>
+                <span className="text-[11px] text-zinc-400">{s.label}</span>
+              </span>
+            ))}
+          </div>
+
+          {isActualSelf && (
+            <button
+              type="button"
+              aria-label="Share profile"
+              onClick={copyProfileLink}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-white hover:bg-zinc-800"
+            >
+              <Share2 className="size-4" />
+            </button>
+          )}
         </div>
 
-        {/* Follow button — spectators only */}
+        {/* Follow + Message buttons — spectators only */}
         {!isActualSelf && dbUser && !blocked && (
-          <div className="mt-3 flex items-center gap-3">
+          <div className="mt-4 flex items-center gap-2.5">
             <button
               type="button"
               onClick={async () => {
                 if (!auth.user) {
-                  toast("Sign in to follow creators");
                   void navigate({ to: "/signin" });
                   return;
                 }
@@ -614,12 +657,20 @@ export function ProfileView({
                 }
               }}
               className={cn(
-                "rounded-full px-8 py-2 text-[14px] font-medium",
-                following ? "border border-zinc-600 text-white" : "bg-red-600 text-white",
+                "flex-1 rounded-full py-2.5 text-[14px] font-semibold",
+                following ? "border border-zinc-700 bg-zinc-900 text-white" : "bg-red-600 text-white",
               )}
             >
               {following ? "Following" : "Follow"}
             </button>
+            <Link
+              to="/messages/$userId"
+              params={{ userId: dbUser.id }}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-zinc-700 bg-zinc-900 py-2.5 text-[14px] font-semibold text-white"
+            >
+              <MessageCircle className="size-4" />
+              Message
+            </Link>
           </div>
         )}
 
@@ -637,26 +688,30 @@ export function ProfileView({
             <button
               key={key}
               type="button"
-              onClick={() => setTab(key as "videos" | "liked")}
+              onClick={() => setTab(key)}
               className={cn(
-                "flex-1 border-b-2 pb-2.5 text-center text-[15px]",
+                "flex-1 border-b-2 pb-2.5 text-center text-[14px]",
                 tab === key
                   ? "border-white font-semibold text-white"
                   : "border-transparent text-zinc-400",
               )}
             >
-              {label}
+              {key === "drafts" && drafts.length > 0 ? `${label} (${drafts.length})` : label}
             </button>
           ))}
         </nav>
         <div className="pt-2 pb-6">
-          <VideoGrid
-            videos={tab === "videos" ? videos : likedVideos}
-            loading={videosLoading}
-            uploadJobs={tab === "videos" && isActualSelf ? upload.jobs : []}
-            onRetryUpload={upload.retryUpload}
-            onDismissUpload={upload.dismissUpload}
-          />
+          {tab === "drafts" ? (
+            <DraftsGrid drafts={drafts} onDelete={handleDeleteDraft} />
+          ) : (
+            <VideoGrid
+              videos={tab === "videos" ? videos : likedVideos}
+              loading={videosLoading}
+              uploadJobs={tab === "videos" && isActualSelf ? upload.jobs : []}
+              onRetryUpload={upload.retryUpload}
+              onDismissUpload={upload.dismissUpload}
+            />
+          )}
         </div>
       </div>
 
@@ -665,7 +720,7 @@ export function ProfileView({
         <div className="fixed inset-0 z-50 mx-auto max-w-[430px] overflow-y-auto bg-black">
           <header
             className="flex items-center justify-between px-4 pb-4"
-            style={{ paddingTop: "calc(2.75rem + env(safe-area-inset-top, 0px))" }}
+            style={{ paddingTop: "calc(2.25rem + env(safe-area-inset-top, 0px))" }}
           >
             <button
               type="button"

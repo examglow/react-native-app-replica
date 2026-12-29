@@ -24,10 +24,13 @@ import { toast } from "sonner";
 
 import { HEADER_TOP_STYLE } from "@/components/reelmark";
 import { useAuth } from "@/lib/auth";
+import { deleteDraft, getDraft, listDrafts, saveDraft, type PostDraft } from "@/lib/drafts";
 import { useUpload } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/post")({
+  validateSearch: (search: Record<string, unknown>): { draft?: string } =>
+    typeof search["draft"] === "string" ? { draft: search["draft"] } : {},
   head: () => ({
     meta: [
       { title: "New Post — Tiko" },
@@ -578,27 +581,61 @@ function CategoryRow({
 function PictureForm({
   file,
   previewUrl,
+  initialDraft,
   onHandOff,
   onBack,
 }: {
   file: File;
   previewUrl: string;
+  initialDraft?: PostDraft | null;
   onHandOff: () => void;
   onBack: () => void;
 }) {
   const auth = useAuth();
   const upload = useUpload();
   const navigate = useNavigate();
-  const [caption, setCaption] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
-  const [category, setCategory] = useState("");
-  const [visibility, setVisibility] = useState<Visibility>("Everyone");
+  const [caption, setCaption] = useState(initialDraft?.caption ?? "");
+  const [tags, setTags] = useState<string[]>(initialDraft?.tags ?? []);
+  const [category, setCategory] = useState(initialDraft?.category ?? "");
+  const [visibility, setVisibility] = useState<Visibility>(initialDraft?.visibility ?? "Everyone");
   const [showSheet, setShowSheet] = useState(false);
-  const [allowComments, setAllowComments] = useState(true);
-  const [allowReuse, setAllowReuse] = useState(true);
-  const [allowVisualSearch, setAllowVisualSearch] = useState(true);
+  const [allowComments, setAllowComments] = useState(initialDraft?.allowComments ?? true);
+  const [allowReuse, setAllowReuse] = useState(initialDraft?.allowReuse ?? true);
+  const [allowVisualSearch, setAllowVisualSearch] = useState(initialDraft?.allowVisualSearch ?? true);
   const [showPreview, setShowPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  const handleSaveDraft = async () => {
+    if (!auth.user || savingDraft) return;
+    setSavingDraft(true);
+    try {
+      await saveDraft({
+        id: initialDraft?.id || `draft_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        userId: auth.user.userId,
+        fileBlob: file,
+        fileName: file.name || "photo.jpg",
+        fileType: file.type || "image/jpeg",
+        caption: caption.trim(),
+        tags,
+        category,
+        mediaType: "image",
+        visibility,
+        allowComments,
+        allowReuse,
+        allowVisualSearch,
+        highQuality: true,
+        audienceControl: false,
+        updatedAt: Date.now(),
+      });
+      toast("Saved to Drafts");
+      void navigate({ to: "/account", search: { tab: "drafts" } });
+    } catch {
+      toast.error("Could not save draft");
+    } finally {
+      setSavingDraft(false);
+    }
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -613,6 +650,7 @@ function PictureForm({
       return;
     }
     setSubmitting(true);
+    if (initialDraft?.id) void deleteDraft(initialDraft.id);
     const fullCaption = [caption.trim(), ...tags.map((t) => `#${t}`)].filter(Boolean).join(" ");
     onHandOff();
     upload.startUpload({
@@ -714,11 +752,19 @@ function PictureForm({
           />
         </div>
 
-        <div className="px-4 pt-6">
+        <div className="flex gap-3 px-4 pt-6">
+          <button
+            type="button"
+            disabled={submitting || savingDraft}
+            onClick={handleSaveDraft}
+            className="flex h-12 flex-1 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 text-[15px] font-semibold text-white disabled:opacity-60"
+          >
+            {savingDraft ? "Saving…" : "Drafts"}
+          </button>
           <button
             type="submit"
-            disabled={submitting}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-red-600 text-[16px] font-semibold text-white disabled:opacity-60"
+            disabled={submitting || savingDraft}
+            className="flex h-12 flex-[1.5] items-center justify-center gap-2 rounded-xl bg-red-600 text-[16px] font-semibold text-white disabled:opacity-60"
           >
             {submitting && <Loader2 className="size-4 animate-spin" />}
             {submitting ? "Uploading…" : "Post"}
@@ -733,11 +779,13 @@ function PictureForm({
 function VideoForm({
   file,
   videoPreviewUrl,
+  initialDraft,
   onHandOff,
   onBack,
 }: {
   file: File;
   videoPreviewUrl: string;
+  initialDraft?: PostDraft | null;
   onHandOff: () => void;
   onBack: () => void;
 }) {
@@ -746,24 +794,25 @@ function VideoForm({
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const [caption, setCaption] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
-  const [category, setCategory] = useState("");
-  const [visibility, setVisibility] = useState<Visibility>("Everyone");
+  const [caption, setCaption] = useState(initialDraft?.caption ?? "");
+  const [tags, setTags] = useState<string[]>(initialDraft?.tags ?? []);
+  const [category, setCategory] = useState(initialDraft?.category ?? "");
+  const [visibility, setVisibility] = useState<Visibility>(initialDraft?.visibility ?? "Everyone");
   const [showSheet, setShowSheet] = useState(false);
-  const [allowComments, setAllowComments] = useState(true);
-  const [allowReuse, setAllowReuse] = useState(true);
-  const [allowVisualSearch, setAllowVisualSearch] = useState(true);
-  const [highQuality, setHighQuality] = useState(true);
+  const [allowComments, setAllowComments] = useState(initialDraft?.allowComments ?? true);
+  const [allowReuse, setAllowReuse] = useState(initialDraft?.allowReuse ?? true);
+  const [allowVisualSearch, setAllowVisualSearch] = useState(initialDraft?.allowVisualSearch ?? true);
+  const [highQuality, setHighQuality] = useState(initialDraft?.highQuality ?? true);
   const [saveToDevice, setSaveToDevice] = useState(false);
-  const [audienceControl, setAudienceControl] = useState(false);
+  const [audienceControl, setAudienceControl] = useState(initialDraft?.audienceControl ?? false);
   const [showPreview, setShowPreview] = useState(false);
   const [showCoverEditor, setShowCoverEditor] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
 
   // Selected cover (frame blob or uploaded image file)
-  const [coverBlob, setCoverBlob] = useState<Blob | null>(null);
-  const [coverPreviewUrl, setCoverPreviewUrl] = useState("");
+  const [coverBlob, setCoverBlob] = useState<Blob | null>(initialDraft?.coverBlob ?? null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState(initialDraft?.coverDataUrl ?? "");
 
   // Auto-capture a real default frame once video loads so card thumbnails are always sharp
   const handleAutoFrame = async () => {
@@ -772,6 +821,48 @@ function VideoForm({
     if (shot) {
       setCoverBlob(shot.blob);
       setCoverPreviewUrl(shot.dataUrl);
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    if (!auth.user || savingDraft) return;
+    setSavingDraft(true);
+    try {
+      let finalCoverBlob = coverBlob;
+      let finalCoverDataUrl = coverPreviewUrl;
+      if (!finalCoverBlob && videoRef.current) {
+        const shot = await captureVideoFrame(videoRef.current, 640);
+        if (shot) {
+          finalCoverBlob = shot.blob;
+          finalCoverDataUrl = shot.dataUrl;
+        }
+      }
+      await saveDraft({
+        id: initialDraft?.id || `draft_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        userId: auth.user.userId,
+        fileBlob: file,
+        fileName: file.name || "video.mp4",
+        fileType: file.type || "video/mp4",
+        coverBlob: finalCoverBlob,
+        coverDataUrl: finalCoverDataUrl,
+        caption: caption.trim(),
+        tags,
+        category,
+        mediaType: "video",
+        visibility,
+        allowComments,
+        allowReuse,
+        allowVisualSearch,
+        highQuality,
+        audienceControl,
+        updatedAt: Date.now(),
+      });
+      toast("Saved to Drafts");
+      void navigate({ to: "/account", search: { tab: "drafts" } });
+    } catch {
+      toast.error("Could not save draft");
+    } finally {
+      setSavingDraft(false);
     }
   };
 
@@ -789,6 +880,7 @@ function VideoForm({
     }
 
     setSubmitting(true);
+    if (initialDraft?.id) void deleteDraft(initialDraft.id);
     let finalCoverBlob = coverBlob;
     let finalCoverPreview = coverPreviewUrl;
     if (!finalCoverBlob && videoRef.current) {
@@ -991,11 +1083,19 @@ function VideoForm({
           />
         </div>
 
-        <div className="px-4 pt-6">
+        <div className="flex gap-3 px-4 pt-6">
+          <button
+            type="button"
+            disabled={submitting || savingDraft}
+            onClick={handleSaveDraft}
+            className="flex h-12 flex-1 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 text-[15px] font-semibold text-white disabled:opacity-60"
+          >
+            {savingDraft ? "Saving…" : "Drafts"}
+          </button>
           <button
             type="submit"
-            disabled={submitting}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-red-600 text-[16px] font-semibold text-white disabled:opacity-60"
+            disabled={submitting || savingDraft}
+            className="flex h-12 flex-[1.5] items-center justify-center gap-2 rounded-xl bg-red-600 text-[16px] font-semibold text-white disabled:opacity-60"
           >
             {submitting && <Loader2 className="size-4 animate-spin" />}
             {submitting ? "Starting…" : "Post"}
@@ -1014,6 +1114,7 @@ const PERMISSION_KEY = "tiko_media_access_granted";
 function PostPage() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const { draft: draftId } = Route.useSearch();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const alreadyGranted =
@@ -1022,6 +1123,8 @@ function PostPage() {
   const [step, setStep] = useState<Step>("permission");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
+  const [activeDraft, setActiveDraft] = useState<PostDraft | null>(null);
+  const [drafts, setDrafts] = useState<PostDraft[]>([]);
   const handedOffRef = useRef(false);
 
   useEffect(() => {
@@ -1030,6 +1133,36 @@ function PostPage() {
       void navigate({ to: "/signin" });
     }
   }, [auth.loading, auth.user, navigate]);
+
+  // Load saved drafts list for quick access on the post screen
+  useEffect(() => {
+    if (!auth.user?.userId) return;
+    listDrafts(auth.user.userId).then(setDrafts);
+  }, [auth.user?.userId, step]);
+
+  // Load specific draft when navigated from Profile Drafts tab (/post?draft=...)
+  useEffect(() => {
+    if (!draftId) return;
+    getDraft(draftId).then((d) => {
+      if (!d) return;
+      const reconstructed = new File([d.fileBlob], d.fileName, { type: d.fileType });
+      const url = URL.createObjectURL(reconstructed);
+      setActiveDraft(d);
+      setSelectedFile(reconstructed);
+      setPreviewUrl(url);
+      setStep(d.mediaType === "video" ? "video-form" : "picture-form");
+    });
+  }, [draftId]);
+
+  const openDraftItem = (d: PostDraft) => {
+    const reconstructed = new File([d.fileBlob], d.fileName, { type: d.fileType });
+    if (previewUrl && !handedOffRef.current) URL.revokeObjectURL(previewUrl);
+    handedOffRef.current = false;
+    setActiveDraft(d);
+    setSelectedFile(reconstructed);
+    setPreviewUrl(URL.createObjectURL(reconstructed));
+    setStep(d.mediaType === "video" ? "video-form" : "picture-form");
+  };
 
   // Revoke object URL on unmount only if NOT handed off to background upload manager
   useEffect(() => {
@@ -1048,6 +1181,7 @@ function PostPage() {
     }
     if (previewUrl && !handedOffRef.current) URL.revokeObjectURL(previewUrl);
     handedOffRef.current = false;
+    setActiveDraft(null);
     const url = URL.createObjectURL(f);
     setSelectedFile(f);
     setPreviewUrl(url);
@@ -1078,8 +1212,9 @@ function PostPage() {
       <PictureForm
         file={selectedFile}
         previewUrl={previewUrl}
+        initialDraft={activeDraft}
         onHandOff={() => { handedOffRef.current = true; }}
-        onBack={() => setStep("permission")}
+        onBack={() => { setActiveDraft(null); setStep("permission"); }}
       />
     );
   }
@@ -1089,8 +1224,9 @@ function PostPage() {
       <VideoForm
         file={selectedFile}
         videoPreviewUrl={previewUrl}
+        initialDraft={activeDraft}
         onHandOff={() => { handedOffRef.current = true; }}
-        onBack={() => setStep("permission")}
+        onBack={() => { setActiveDraft(null); setStep("permission"); }}
       />
     );
   }
@@ -1118,10 +1254,38 @@ function PostPage() {
         >
           Choose Video or Photo
         </button>
+
+        {drafts.length > 0 && (
+          <div className="mt-4 w-full text-left">
+            <p className="mb-2 text-[12px] font-semibold text-zinc-400">Saved Drafts ({drafts.length})</p>
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+              {drafts.map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => openDraftItem(d)}
+                  className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950"
+                >
+                  {d.coverDataUrl ? (
+                    <img src={d.coverDataUrl} alt="" className="size-full object-contain" />
+                  ) : (
+                    <span className="flex size-full items-center justify-center text-[10px] text-zinc-400">
+                      {d.mediaType === "video" ? "Video" : "Photo"}
+                    </span>
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 py-0.5 text-[9px] text-white">
+                    {d.caption || "Draft"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => void navigate({ to: "/" })}
-          className="text-[14px] text-zinc-500"
+          className="mt-2 text-[14px] text-zinc-500"
         >
           Cancel
         </button>

@@ -1,18 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { MessageCircle, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import { PageHeader, Screen } from "@/components/reelmark";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/notifications")({
   head: () => ({
-    meta: [{ title: "Notifications — Tiko" }],
+    meta: [{ title: "Inbox — Tiko" }],
   }),
-  component: NotificationsPage,
+  component: InboxPage,
 });
 
 type Notice = {
@@ -25,6 +25,17 @@ type Notice = {
   video_id?: string;
   read: boolean;
   created_at: string;
+};
+
+type Thread = {
+  peer_id: string;
+  peer_name: string;
+  peer_handle: string;
+  peer_avatar: string;
+  last_text: string;
+  last_sender_id: string;
+  last_at: string;
+  unread_count: number;
 };
 
 function timeAgo(ts: string) {
@@ -43,39 +54,55 @@ function typeText(type: string) {
   return "interacted with your content";
 }
 
-function NotificationsPage() {
+function InboxPage() {
   const auth = useAuth();
-  const { clearUnread } = useStore();
+  const { clearUnread, refreshUnread } = useStore();
+  const [tab, setTab] = useState<"messages" | "activity">("messages");
+  const [threads, setThreads] = useState<Thread[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    clearUnread();
     if (!auth.user) {
       setLoading(false);
       return;
     }
-    api
-      .getNotifications()
-      .then((data: Notice[]) => {
-        setNotices(Array.isArray(data) ? data : []);
+    let active = true;
+    setLoading(true);
+    Promise.all([api.getThreads(), api.getNotifications()])
+      .then(([tData, nData]) => {
+        if (!active) return;
+        const threadList = Array.isArray(tData) ? tData : [];
+        const noticeList = Array.isArray(nData) ? nData : [];
+        setThreads(threadList);
+        setNotices(noticeList);
+        // If no messages yet but user has activity, show activity tab first
+        if (threadList.length === 0 && noticeList.length > 0) {
+          setTab("activity");
+        }
         clearUnread();
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [auth.user?.userId, clearUnread]);
 
   const handleClear = async () => {
     await api.clearNotifications();
     setNotices([]);
-    clearUnread();
-    toast("Notifications cleared");
+    refreshUnread();
   };
+
+  const unreadMsgCount = threads.reduce((s, t) => s + (t.unread_count ?? 0), 0);
 
   return (
     <Screen nav>
-      <PageHeader title="Notifications">
-        {notices.length > 0 && (
+      <PageHeader title="Inbox">
+        {tab === "activity" && notices.length > 0 && (
           <button
             type="button"
             onClick={handleClear}
@@ -86,30 +113,117 @@ function NotificationsPage() {
           </button>
         )}
       </PageHeader>
+
+      {/* Tabs: Messages | Activity */}
+      <div className="flex border-b border-zinc-800 px-5">
+        <button
+          type="button"
+          onClick={() => setTab("messages")}
+          className={cn(
+            "relative flex-1 pb-3 text-center text-[14px] font-semibold transition-colors",
+            tab === "messages"
+              ? "border-b-2 border-white text-white"
+              : "border-b-2 border-transparent text-zinc-400",
+          )}
+        >
+          Messages
+          {unreadMsgCount > 0 && (
+            <span className="ml-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+              {unreadMsgCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("activity")}
+          className={cn(
+            "flex-1 pb-3 text-center text-[14px] font-semibold transition-colors",
+            tab === "activity"
+              ? "border-b-2 border-white text-white"
+              : "border-b-2 border-transparent text-zinc-400",
+          )}
+        >
+          Activity
+        </button>
+      </div>
+
       {loading ? (
-        <div className="space-y-3 px-5 pt-2">
+        <div className="space-y-3 px-5 pt-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="flex items-center gap-3 border-b border-zinc-800 py-3">
               <div className="size-11 shrink-0 animate-pulse rounded-full bg-zinc-800" />
               <div className="flex-1 space-y-2">
-                <div className="h-3.5 w-48 animate-pulse rounded bg-zinc-800" />
-                <div className="h-3 w-24 animate-pulse rounded bg-zinc-800" />
+                <div className="h-3.5 w-44 animate-pulse rounded bg-zinc-800" />
+                <div className="h-3 w-28 animate-pulse rounded bg-zinc-800" />
               </div>
             </div>
           ))}
         </div>
-      ) : !auth.user ? (
-        <div className="px-5 pt-12 text-center">
-          <p className="text-[14px] text-zinc-400">Sign in to see your notifications.</p>
-          <Link
-            to="/signin"
-            className="mt-4 inline-block rounded-full bg-red-600 px-6 py-2 text-[14px] font-semibold text-white"
-          >
-            Sign In
-          </Link>
-        </div>
+      ) : tab === "messages" ? (
+        threads.length === 0 ? (
+          <div className="px-8 pt-16 text-center">
+            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-zinc-900">
+              <MessageCircle className="size-6 text-zinc-400" />
+            </div>
+            <p className="text-[15px] font-semibold text-white">No messages yet</p>
+            <p className="mt-1 text-[13px] text-zinc-500">
+              Visit someone's profile and tap Message to start a chat.
+            </p>
+          </div>
+        ) : (
+          <ul className="px-5">
+            {threads.map((t) => {
+              const handle = t.peer_handle || t.peer_id;
+              return (
+                <li key={t.peer_id} className="border-b border-zinc-800">
+                  <Link
+                    to="/messages/$userId"
+                    params={{ userId: t.peer_id }}
+                    className="flex items-center gap-3 py-3.5"
+                  >
+                    {t.peer_avatar ? (
+                      <img
+                        src={t.peer_avatar}
+                        alt=""
+                        className="size-12 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-white">
+                        {(t.peer_name || handle || "?").charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-[15px] font-semibold text-white">
+                          {t.peer_name || `@${handle}`}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-zinc-500">
+                          {timeAgo(t.last_at)}
+                        </span>
+                      </div>
+                      <p
+                        className={cn(
+                          "mt-0.5 truncate text-[13px]",
+                          t.unread_count > 0 ? "font-medium text-white" : "text-zinc-400",
+                        )}
+                      >
+                        {t.last_sender_id === auth.user?.userId ? "You: " : ""}
+                        {t.last_text}
+                      </p>
+                    </div>
+                    {t.unread_count > 0 && (
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                        {t.unread_count}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )
       ) : notices.length === 0 ? (
-        <p className="px-5 pt-12 text-center text-[14px] text-zinc-500">No notifications yet.</p>
+        <p className="px-5 pt-16 text-center text-[14px] text-zinc-500">No activity yet.</p>
       ) : (
         <ul className="px-5">
           {notices.map((notice) => {

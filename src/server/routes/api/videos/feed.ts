@@ -4,13 +4,13 @@ import { ensureSchema, getDb } from "../../../../lib/db";
 export default defineEventHandler(async (event) => {
   await ensureSchema();
   const qObj = getQuery(event) as Record<string, string>;
-  const userId = qObj.userId || getHeader(event, "x-user-id") || "";
-  const category = qObj.category || "";
-  const creatorId = qObj.creatorId || "";
-  const search = (qObj.q || "").trim();
+  const userId = qObj["userId"] || getHeader(event, "x-user-id") || "";
+  const category = qObj["category"] || "";
+  const creatorId = qObj["creatorId"] || "";
+  const search = (qObj["q"] || "").trim();
   const db = getDb();
 
-  // Only show real users' non-deactivated posts (never fake 'system' seed posts)
+  // Only show real users' non-deactivated posts (never fake 'system' seed posts or dead blob URLs)
   let where = `
     WHERE v.creator_id != 'system'
       AND v.video_url NOT LIKE 'blob:%'
@@ -90,6 +90,81 @@ export default defineEventHandler(async (event) => {
      ORDER BY v.created_at DESC`,
     params
   );
+
+  // If browsing the personalized Home feed (no explicit creatorId/category/search),
+  // rank videos using the user's real watch intent + algorithm preferences!
+  if (userId && !creatorId && !category && !search && rows.length > 1) {
+    const [{ rows: algoRows }, { rows: watchRows }, { rows: userRows }] = await Promise.all([
+      db.query(`SELECT more_topics, less_topics FROM user_algorithm WHERE user_id = $1`, [userId]),
+      db.query(
+        `SELECT v.category, we.video_id, we.completed, we.skipped, we.watch_ms
+         FROM user_watch_events we
+         LEFT JOIN videos v ON v.id = we.video_id
+         WHERE we.user_id = $1`,
+        [userId]
+      ),
+      db.query(`SELECT preferences FROM users WHERE id = $1`, [userId]),
+    ]);
+
+    const moreTerms: string[] = [
+      ...(algoRows[0]?.more_topics ?? []),
+      ...(userRows[0]?.preferences ?? []),
+    ].map((t: string) => t.toLowerCase());
+    const lessTerms: string[] = (algoRows[0]?.less_topics ?? []).map((t: string) => t.toLowerCase());
+
+    const catBoost = new Map<string, number>();
+    const skippedIds = new Set<string>();
+    const completedIds = new Set<string>();
+    for (const w of watchRows) {
+      if (w.skipped) skippedIds.add(w.video_id);
+      if (w.completed) completedIds.add(w.video_id);
+      if (w.category) {
+        const key = String(w.category).toLowerCase();
+        const delta = w.completed ? 14 : w.watch_ms >= 5000 ? 8 : w.skipped ? -12 : 0;
+        catBoost.set(key, (catBoost.get(key) ?? 0) + delta);
+      }
+    }
+
+    const now = Date.now();
+    const scored = rows.map((row) => {
+      const hay = `${row.category ?? ""} ${row.title ?? ""} ${row.description ?? ""} ${row.creator_handle ?? ""}`.toLowerCase();
+      let score = 0;
+
+      // Freshness bonus (up to +30 in first 24h)
+      const ageHours = Math.max(0, (now - new Date(row.created_at).getTime()) / 3_600_000);
+      score += Math.max(0, 30 - ageHours * 1.2);
+
+      // Engagement quality
+      score += (row.like_count ?? 0) * 3 + (row.comment_count ?? 0) * 4 + (row.save_count ?? 0) * 5;
+
+      // Following boost
+      if (row.is_following === 1) score += 25;
+
+      // Explicit "see more" preferences
+      for (const term of moreTerms) {
+        if (term && hay.includes(term)) score += 45;
+      }
+
+      // Explicit "see less" suppression
+      for (const term of lessTerms) {
+        if (term && hay.includes(term)) score -= 85;
+      }
+
+      // Inferred category intent from watch history
+      if (row.category) {
+        score += catBoost.get(String(row.category).toLowerCase()) ?? 0;
+      }
+
+      // Light downrank if previously skipped
+      if (skippedIds.has(row.id) && row.creator_id !== userId) score -= 22;
+      if (completedIds.has(row.id) && row.creator_id !== userId) score -= 8;
+
+      return { row, score };
+    });
+
+    scored.sort((a, b) => b.score - a.score);
+    return scored.map((s) => s.row);
+  }
 
   return rows;
 });

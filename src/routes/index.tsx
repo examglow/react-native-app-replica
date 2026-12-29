@@ -1,14 +1,18 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Bookmark,
-  Eye,
+  ChevronRight,
+  ChevronUp,
+  Ellipsis,
   Heart,
   MessageCircle,
   Pause,
   Play,
   Plus,
+  Search,
   Send,
   Share2,
+  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
@@ -23,8 +27,10 @@ import { useUpload, type UploadJob } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { v?: string } =>
-    typeof search["v"] === "string" ? { v: search["v"] } : {},
+  validateSearch: (search: Record<string, unknown>): { v?: string; algo?: string } => ({
+    ...(typeof search["v"] === "string" ? { v: search["v"] } : {}),
+    ...(typeof search["algo"] === "string" ? { algo: search["algo"] } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Tiko — Watch AI Videos" },
@@ -68,6 +74,22 @@ type Comment = {
   created_at: string;
 };
 
+type AlgorithmState = {
+  moreTopics: string[];
+  lessTopics: string[];
+  inferredTopics: string[];
+  suggestions: string[];
+  summary: string;
+  watchedCount: number;
+};
+
+type CreatorSearch = {
+  id: string;
+  name: string;
+  handle: string;
+  avatar: string;
+};
+
 const fmtCount = (n: number) =>
   n >= 1_000_000
     ? `${(n / 1_000_000).toFixed(1)}M`
@@ -97,6 +119,464 @@ function timeAgo(ts: string) {
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   return `${Math.floor(s / 86400)}d`;
+}
+
+// ── Top-left 80% Slide-down "Your algorithm" Panel (matches reference UI) ────
+function AlgorithmPanel({
+  onClose,
+  onSaved,
+}: {
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [data, setData] = useState<AlgorithmState>({
+    moreTopics: [],
+    lessTopics: [],
+    inferredTopics: [],
+    suggestions: ["Art", "Music", "Science", "Gaming", "Tech", "Animals", "Space", "Comedy"],
+    summary: "Tell Tiko what you want to see more of.",
+    watchedCount: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [addingMode, setAddingMode] = useState<"more" | "less" | null>(null);
+  const [topicInput, setTopicInput] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    api
+      .getAlgorithm()
+      .then((res: AlgorithmState | null) => {
+        if (res && Array.isArray(res.moreTopics)) setData(res);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const persist = async (nextMore: string[], nextLess: string[]) => {
+    setData((prev) => ({ ...prev, moreTopics: nextMore, lessTopics: nextLess }));
+    const res = await api.updateAlgorithm({ moreTopics: nextMore, lessTopics: nextLess });
+    if (res && Array.isArray(res.moreTopics)) setData(res);
+    onSaved();
+  };
+
+  const addMore = (topic: string) => {
+    const clean = topic.trim();
+    if (!clean) return;
+    if (data.moreTopics.some((t) => t.toLowerCase() === clean.toLowerCase())) return;
+    const nextMore = [...data.moreTopics, clean];
+    const nextLess = data.lessTopics.filter((t) => t.toLowerCase() !== clean.toLowerCase());
+    void persist(nextMore, nextLess);
+  };
+
+  const removeMore = (topic: string) => {
+    void persist(
+      data.moreTopics.filter((t) => t !== topic),
+      data.lessTopics,
+    );
+  };
+
+  const addLess = (topic: string) => {
+    const clean = topic.trim();
+    if (!clean) return;
+    if (data.lessTopics.some((t) => t.toLowerCase() === clean.toLowerCase())) return;
+    const nextLess = [...data.lessTopics, clean];
+    const nextMore = data.moreTopics.filter((t) => t.toLowerCase() !== clean.toLowerCase());
+    void persist(nextMore, nextLess);
+  };
+
+  const removeLess = (topic: string) => {
+    void persist(
+      data.moreTopics,
+      data.lessTopics.filter((t) => t !== topic),
+    );
+  };
+
+  const handleAddSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = topicInput.trim();
+    if (!val) return;
+    if (addingMode === "more") addMore(val);
+    if (addingMode === "less") addLess(val);
+    setTopicInput("");
+    setAddingMode(null);
+  };
+
+  const handleReset = async () => {
+    setMenuOpen(false);
+    const res = await api.updateAlgorithm({ reset: true });
+    if (res) setData(res);
+    onSaved();
+    toast("Algorithm reset");
+  };
+
+  const handleShare = async () => {
+    const text = `My Tiko algorithm: ${data.summary}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Your algorithm", text });
+      else {
+        await navigator.clipboard.writeText(text);
+        toast("Copied summary");
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-start"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Your algorithm"
+    >
+      {/* Top 80% dotted dark slide-down panel */}
+      <div
+        className="tiko-slide-down tiko-dotted-bg relative flex w-full max-w-[430px] flex-col overflow-hidden rounded-b-3xl border-b border-white/10 shadow-2xl"
+        style={{ height: "80%" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div
+          className="flex shrink-0 items-center justify-between px-4 pb-3"
+          style={{ paddingTop: "calc(2rem + env(safe-area-inset-top, 0px))" }}
+        >
+          <button
+            type="button"
+            aria-label="Close algorithm"
+            onClick={onClose}
+            className="flex size-9 items-center justify-center rounded-full text-white hover:bg-white/10"
+          >
+            <ChevronUp className="size-6" />
+          </button>
+          <h2 className="text-[17px] font-semibold tracking-tight text-white">Your algorithm</h2>
+          <div className="flex items-center gap-1">
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Algorithm options"
+                onClick={() => setMenuOpen((v) => !v)}
+                className="flex size-9 items-center justify-center rounded-full text-white hover:bg-white/10"
+              >
+                <Ellipsis className="size-5" />
+              </button>
+              {menuOpen && (
+                <div className="absolute right-0 top-10 z-20 w-44 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-xl">
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="w-full px-4 py-3 text-left text-[13px] text-red-400 hover:bg-zinc-900"
+                  >
+                    Reset algorithm
+                  </button>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              aria-label="Share algorithm"
+              onClick={handleShare}
+              className="flex size-9 items-center justify-center rounded-full text-white hover:bg-white/10"
+            >
+              <Send className="size-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-6">
+          <h3 className="text-[28px] leading-[1.18] font-bold tracking-tight text-white">
+            {loading ? "Studying your vibe…" : data.summary}
+          </h3>
+
+          {/* See more of */}
+          <div className="mt-8">
+            <p className="text-[15px] font-semibold text-white">What you want to see more of</p>
+            <p className="mt-0.5 flex items-center gap-1 text-[12px] text-zinc-400">
+              <span>
+                Based on your activity ({data.watchedCount} watched), summarised by Tiko
+              </span>
+              <ChevronRight className="size-3.5" />
+            </p>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {data.moreTopics.map((topic) => (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => removeMore(topic)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-800 px-3.5 py-2 text-[13px] font-medium text-white"
+                >
+                  <span>{topic}</span>
+                  <X className="size-3 text-zinc-400" />
+                </button>
+              ))}
+              {data.suggestions.map((topic) => (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => addMore(topic)}
+                  className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-transparent px-3.5 py-2 text-[13px] font-medium text-zinc-100 hover:bg-zinc-900"
+                >
+                  <Plus className="size-3.5 text-zinc-300" />
+                  <span>{topic}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => { setAddingMode("more"); setTopicInput(""); }}
+                className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-transparent px-3.5 py-2 text-[13px] font-medium text-zinc-100 hover:bg-zinc-900"
+              >
+                <Plus className="size-3.5" />
+                <span>Add</span>
+              </button>
+            </div>
+          </div>
+
+          {/* See less of */}
+          <div className="mt-9">
+            <p className="text-[15px] font-semibold text-white">What you want to see less of</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {data.lessTopics.map((topic) => (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => removeLess(topic)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-red-950/70 border border-red-800/60 px-3.5 py-2 text-[13px] font-medium text-red-100"
+                >
+                  <span>{topic}</span>
+                  <X className="size-3 text-red-300" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => { setAddingMode("less"); setTopicInput(""); }}
+                className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-transparent px-3.5 py-2 text-[13px] font-medium text-zinc-100 hover:bg-zinc-900"
+              >
+                <Plus className="size-3.5" />
+                <span>Add</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Inline topic input when + Add is tapped */}
+          {addingMode && (
+            <form onSubmit={handleAddSubmit} className="mt-6 flex items-center gap-2">
+              <input
+                value={topicInput}
+                onChange={(e) => setTopicInput(e.target.value)}
+                autoFocus
+                placeholder={
+                  addingMode === "more" ? "Topic to see more of…" : "Topic to see less of…"
+                }
+                className="min-w-0 flex-1 rounded-full border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-[14px] text-white outline-none placeholder:text-zinc-500"
+              />
+              <button
+                type="submit"
+                className="rounded-full bg-white px-4 py-2.5 text-[13px] font-semibold text-black"
+              >
+                Add
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddingMode(null)}
+                className="p-2 text-zinc-400"
+              >
+                <X className="size-4" />
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom 20% tap-to-close */}
+      <button
+        type="button"
+        aria-label="Close algorithm"
+        onClick={onClose}
+        className="w-full shrink-0 bg-black/40 backdrop-blur-[2px]"
+        style={{ height: "20%", maxWidth: 430 }}
+      />
+    </div>
+  );
+}
+
+// ── Top-right Search Overlay (live search for Accounts + Videos) ─────────────
+function HomeSearchOverlay({
+  onClose,
+  onPickVideo,
+}: {
+  onClose: () => void;
+  onPickVideo: (id: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [creators, setCreators] = useState<CreatorSearch[]>([]);
+  const [videos, setVideos] = useState<FeedVideo[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    let active = true;
+    const trimmed = query.trim();
+    const timer = setTimeout(() => {
+      setLoading(true);
+      Promise.all([
+        api.getCreators(trimmed),
+        api.feed({ q: trimmed }),
+      ])
+        .then(([c, v]) => {
+          if (!active) return;
+          setCreators(Array.isArray(c) ? c : []);
+          setVideos(Array.isArray(v) ? v : []);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (active) setLoading(false);
+        });
+    }, 180);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-black/98 backdrop-blur-xl">
+      <div
+        className="flex shrink-0 items-center gap-2 border-b border-zinc-800 px-4 pb-3"
+        style={{ paddingTop: "calc(2rem + env(safe-area-inset-top, 0px))" }}
+      >
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-zinc-900 px-4 py-2.5">
+          <Search className="size-4 shrink-0 text-zinc-400" />
+          <input
+            type="search"
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search videos or accounts…"
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-zinc-500"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} className="text-zinc-500">
+              <X className="size-4" />
+            </button>
+          )}
+        </label>
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-2 py-2 text-[14px] font-medium text-zinc-300"
+        >
+          Cancel
+        </button>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-10">
+        {loading ? (
+          <p className="py-10 text-center text-[13px] text-zinc-500">Searching…</p>
+        ) : (
+          <>
+            {creators.length > 0 && (
+              <section className="mb-6">
+                <h3 className="mb-3 text-[13px] font-semibold text-zinc-400">Accounts</h3>
+                <div className="space-y-3">
+                  {creators.slice(0, 8).map((c) => (
+                    <Link
+                      key={c.id}
+                      to="/profile/$handle"
+                      params={{ handle: c.handle }}
+                      onClick={onClose}
+                      className="flex items-center gap-3 rounded-xl p-1.5 hover:bg-zinc-900"
+                    >
+                      {c.avatar ? (
+                        <img src={c.avatar} alt="" className="size-11 rounded-full object-cover" />
+                      ) : (
+                        <span className="flex size-11 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-white">
+                          {(c.name || c.handle || "?").charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-semibold text-white">
+                          {c.name || c.handle}
+                        </p>
+                        <p className="truncate text-[12px] text-zinc-500">@{c.handle}</p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section>
+              <h3 className="mb-3 text-[13px] font-semibold text-zinc-400">Videos</h3>
+              {videos.length === 0 ? (
+                <p className="py-8 text-center text-[13px] text-zinc-500">No matching videos.</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {videos.slice(0, 20).map((v) => {
+                    const cap = getPostCaption(v);
+                    const validThumb =
+                      v.thumbnail_url &&
+                      !v.thumbnail_url.startsWith("blob:") &&
+                      !v.thumbnail_url.endsWith(".mp4") &&
+                      !v.thumbnail_url.endsWith(".webm");
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => {
+                          onPickVideo(v.id);
+                          onClose();
+                        }}
+                        className="text-left"
+                      >
+                        <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-zinc-950">
+                          {validThumb ? (
+                            <img src={v.thumbnail_url} alt="" className="size-full object-contain" />
+                          ) : v.media_type === "image" ? (
+                            <img src={v.video_url} alt="" className="size-full object-contain" />
+                          ) : (
+                            <video
+                              src={`${v.video_url}#t=0.1`}
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="size-full object-contain"
+                            />
+                          )}
+                          {v.media_type !== "image" && (
+                            <Play className="pointer-events-none absolute top-2 right-2 size-3.5 fill-white/80 text-white/80" />
+                          )}
+                        </div>
+                        {cap ? (
+                          <p className="mt-1.5 truncate text-[12px] font-medium text-white">{cap}</p>
+                        ) : null}
+                        <p className="mt-0.5 truncate text-[11px] text-zinc-500">@{v.creator_handle}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
 
 // ── Comments slide-up panel (bottom 80%, top 20% reveals docked video) ───────
@@ -153,7 +633,6 @@ function CommentsPanel({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth.user) {
-      toast("Sign in to post a comment");
       void navigate({ to: "/signin" });
       return;
     }
@@ -222,12 +701,10 @@ function CommentsPanel({
         style={{ height: "80%" }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Drag handle */}
         <div className="flex shrink-0 justify-center pt-2.5 pb-1">
           <div className="h-1 w-10 rounded-full bg-zinc-700" />
         </div>
 
-        {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 px-5 py-2.5">
           <span className="text-[15px] font-semibold text-white">
             {displayCount} {displayCount === 1 ? "Comment" : "Comments"}
@@ -242,7 +719,6 @@ function CommentsPanel({
           </button>
         </div>
 
-        {/* Comment list — min-h-0 ensures scrolling works properly inside flex container */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
           {!allowComments ? (
             <p className="pt-10 text-center text-[14px] text-zinc-500">
@@ -279,11 +755,7 @@ function CommentsPanel({
                     className="shrink-0"
                   >
                     {c.user_avatar ? (
-                      <img
-                        src={c.user_avatar}
-                        alt=""
-                        className="size-9 rounded-full object-cover"
-                      />
+                      <img src={c.user_avatar} alt="" className="size-9 rounded-full object-cover" />
                     ) : (
                       <span className="flex size-9 items-center justify-center rounded-full bg-zinc-800 text-[12px] font-semibold text-white">
                         {(c.user_name || handle).charAt(0).toUpperCase()}
@@ -322,7 +794,6 @@ function CommentsPanel({
           )}
         </div>
 
-        {/* Input pinned cleanly to bottom of sheet */}
         {allowComments && (
           <form
             onSubmit={submit}
@@ -330,11 +801,7 @@ function CommentsPanel({
             style={{ paddingBottom: "calc(0.9rem + env(safe-area-inset-bottom, 0px))" }}
           >
             {auth.user?.avatar ? (
-              <img
-                src={auth.user.avatar}
-                alt=""
-                className="size-9 shrink-0 rounded-full object-cover"
-              />
+              <img src={auth.user.avatar} alt="" className="size-9 shrink-0 rounded-full object-cover" />
             ) : (
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[12px] font-semibold text-white">
                 {(auth.user?.name || auth.user?.handle || "?").charAt(0).toUpperCase()}
@@ -368,6 +835,7 @@ function VideoCard({
   soundUnlocked,
   autoplay,
   showDescriptions,
+  hideLikeCounts,
   commentsOpen,
   onSetCommentsOpen,
   onUnlockSound,
@@ -379,6 +847,7 @@ function VideoCard({
   soundUnlocked: boolean;
   autoplay: boolean;
   showDescriptions: boolean;
+  hideLikeCounts: boolean;
   commentsOpen: boolean;
   onSetCommentsOpen: (open: boolean) => void;
   onUnlockSound: () => void;
@@ -389,6 +858,7 @@ function VideoCard({
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
   const iconTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const watchStartRef = useRef<number | null>(null);
 
   const isImage = video.media_type === "image";
   const isOwnVideo = Boolean(auth.user && auth.user.userId === video.creator_id);
@@ -398,10 +868,30 @@ function VideoCard({
   const [liked, setLiked] = useState(video.liked_by_user === 1);
   const [saved, setSaved] = useState(video.saved_by_user === 1);
   const [likeCount, setLikeCount] = useState(video.like_count);
-  const [viewCount, setViewCount] = useState(video.view_count);
   const [following, setFollowing] = useState(video.is_following === 1);
   const [showIcon, setShowIcon] = useState<"play" | "pause" | false>(false);
   const [mediaError, setMediaError] = useState(false);
+
+  // Track real watch time & intent for the recommendation algorithm
+  useEffect(() => {
+    if (active) {
+      watchStartRef.current = Date.now();
+    } else if (watchStartRef.current) {
+      const watchMs = Date.now() - watchStartRef.current;
+      watchStartRef.current = null;
+      const el = videoRef.current;
+      const durationMs = el && Number.isFinite(el.duration) ? el.duration * 1000 : 0;
+      if (auth.user && watchMs >= 400) {
+        api.trackWatchEvent({
+          videoId: video.id,
+          watchMs,
+          durationMs,
+          completed: durationMs > 0 ? watchMs >= durationMs * 0.75 : watchMs >= 10_000,
+          skipped: watchMs < 2000,
+        });
+      }
+    }
+  }, [active, video.id, auth.user?.userId]);
 
   // Always play with speaker ON; fall back silently to muted if browser blocks autoplay,
   // then unmute automatically on the very first user gesture.
@@ -422,12 +912,11 @@ function VideoCard({
         await el.play();
         onUnlockSound();
       } catch {
-        // Browser blocked unmuted autoplay — start muted so video never stalls
         el.muted = true;
         try {
           await el.play();
         } catch {
-          // Strict low-power mode
+          // strict low-power mode
         }
       }
     };
@@ -448,7 +937,6 @@ function VideoCard({
     };
   }, [active, autoplay, isImage]);
 
-  // Once any user gesture unlocks sound, keep active video unmuted
   useEffect(() => {
     if (!soundUnlocked || isImage) return;
     const el = videoRef.current;
@@ -457,15 +945,11 @@ function VideoCard({
     el.muted = false;
   }, [soundUnlocked, active, isImage]);
 
-  // Count unique view ONCE per account/viewer per video
+  // Count unique view ONCE per account/viewer per video (stored on backend, not shown at bottom left)
   useEffect(() => {
     if (!active || viewedIds.current.has(video.id)) return;
     viewedIds.current.add(video.id);
-    api.viewVideo(video.id).then((res: { ok?: boolean; view_count?: number }) => {
-      if (typeof res?.view_count === "number") {
-        setViewCount(res.view_count);
-      }
-    });
+    api.viewVideo(video.id);
   }, [active, video.id, viewedIds]);
 
   const flashIcon = (type: "play" | "pause") => {
@@ -478,7 +962,6 @@ function VideoCard({
     if (isImage) return;
     const el = videoRef.current;
     if (!el) return;
-    // Ensure sound is always enabled on user tap
     if (el.muted) {
       el.muted = false;
       el.volume = 1;
@@ -504,7 +987,6 @@ function VideoCard({
   const handleLike = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!auth.user) {
-      toast("Sign in to like videos");
       void navigate({ to: "/signin" });
       return;
     }
@@ -525,7 +1007,6 @@ function VideoCard({
   const handleSave = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!auth.user) {
-      toast("Sign in to save videos");
       void navigate({ to: "/signin" });
       return;
     }
@@ -534,7 +1015,7 @@ function VideoCard({
     const res = await api.saveVideo(video.id);
     if (typeof res?.saved === "boolean") {
       setSaved(res.saved);
-      toast(res.saved ? "Saved to Library" : "Removed from Library");
+      toast(res.saved ? "Saved" : "Removed");
     } else {
       setSaved(prev);
     }
@@ -543,7 +1024,6 @@ function VideoCard({
   const handleFollow = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!auth.user) {
-      toast("Sign in to follow creators");
       void navigate({ to: "/signin" });
       return;
     }
@@ -551,7 +1031,6 @@ function VideoCard({
     const res = await api.toggleFollow(video.creator_id);
     if (typeof res?.following === "boolean") {
       setFollowing(res.following);
-      toast(res.following ? `Following @${creatorHandle}` : `Unfollowed @${creatorHandle}`);
     }
   };
 
@@ -563,14 +1042,14 @@ function VideoCard({
         await navigator.share({ title: captionText || "Tiko", url });
       } else {
         await navigator.clipboard.writeText(url);
-        toast("Link copied!");
+        toast("Link copied");
       }
     } catch {
       try {
         await navigator.clipboard.writeText(url);
-        toast("Link copied!");
+        toast("Link copied");
       } catch {
-        toast(url);
+        // ignore
       }
     }
   };
@@ -596,214 +1075,201 @@ function VideoCard({
       : undefined;
 
   return (
-    <>
-      <div className="relative h-full w-full overflow-hidden bg-black">
-        {/* Media container — shrinks cleanly to top 20% while comments sheet is open */}
-        <div
-          className={cn(
-            "absolute inset-x-0 top-0 flex items-center justify-center bg-black transition-all duration-300 ease-out",
-            commentsOpen ? "h-[20%] z-40" : "h-full",
-          )}
-        >
-          {mediaError ? (
-            <div className="flex flex-col items-center gap-2 px-6 text-center">
-              <p className="text-[14px] text-zinc-400">This media could not be loaded.</p>
-              <button
-                type="button"
-                onClick={() => setMediaError(false)}
-                className="rounded-full bg-zinc-800 px-4 py-1.5 text-[12px] text-white"
-              >
-                Retry
-              </button>
-            </div>
-          ) : isImage ? (
-            <img
-              src={video.video_url}
-              alt={captionText || "Post"}
-              className="h-full w-full object-contain"
-              onError={() => setMediaError(true)}
-            />
-          ) : (
-            <video
-              ref={videoRef}
-              src={video.video_url}
-              poster={validPoster}
-              loop
-              playsInline
-              preload="auto"
-              onError={() => setMediaError(true)}
-              className="h-full w-full object-contain"
-            />
-          )}
-        </div>
-
-        {/* Subtle gradients (hidden when docked during comments) */}
-        {!commentsOpen && (
-          <>
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/45 to-transparent" />
-          </>
+    <div className="relative h-full w-full overflow-hidden bg-black">
+      {/* Media container — shrinks cleanly to top 20% while comments sheet is open */}
+      <div
+        className={cn(
+          "absolute inset-x-0 top-0 flex items-center justify-center bg-black transition-all duration-300 ease-out",
+          commentsOpen ? "z-40 h-[20%]" : "h-full",
         )}
-
-        {/* Tap area — toggles play/pause or unlocks sound */}
-        {!commentsOpen && (
-          <button
-            type="button"
-            aria-label={isImage ? "Post" : "Play or pause video"}
-            onClick={handleVideoTap}
-            className="absolute inset-0 z-10 h-full w-full bg-transparent"
-            style={{ WebkitTapHighlightColor: "transparent" }}
+      >
+        {mediaError ? (
+          <div className="flex flex-col items-center gap-2 px-6 text-center">
+            <p className="text-[14px] text-zinc-400">This media could not be loaded.</p>
+            <button
+              type="button"
+              onClick={() => setMediaError(false)}
+              className="rounded-full bg-zinc-800 px-4 py-1.5 text-[12px] text-white"
+            >
+              Retry
+            </button>
+          </div>
+        ) : isImage ? (
+          <img
+            src={video.video_url}
+            alt={captionText || "Post"}
+            className="h-full w-full object-contain"
+            onError={() => setMediaError(true)}
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            src={video.video_url}
+            poster={validPoster}
+            loop
+            playsInline
+            preload="auto"
+            onError={() => setMediaError(true)}
+            className="h-full w-full object-contain"
           />
         )}
+      </div>
 
-        {/* Play/pause flash icon */}
-        {showIcon && !commentsOpen && (
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-            <div className="flex size-16 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm">
-              {showIcon === "play" ? (
-                <Play className="ml-1 size-8 fill-white text-white" />
-              ) : (
-                <Pause className="size-8 fill-white text-white" />
+      {!commentsOpen && (
+        <>
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/45 to-transparent" />
+        </>
+      )}
+
+      {!commentsOpen && (
+        <button
+          type="button"
+          aria-label={isImage ? "Post" : "Play or pause video"}
+          onClick={handleVideoTap}
+          className="absolute inset-0 z-10 h-full w-full bg-transparent"
+          style={{ WebkitTapHighlightColor: "transparent" }}
+        />
+      )}
+
+      {showIcon && !commentsOpen && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <div className="flex size-16 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm">
+            {showIcon === "play" ? (
+              <Play className="ml-1 size-8 fill-white text-white" />
+            ) : (
+              <Pause className="size-8 fill-white text-white" />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Bottom-left info (views removed!) */}
+      {!commentsOpen && (
+        <div
+          className="pointer-events-auto absolute right-20 left-4 z-30"
+          style={{ bottom: "calc(5.8rem + env(safe-area-inset-bottom, 0px))" }}
+        >
+          <Link
+            to="/profile/$handle"
+            params={{ handle: creatorHandle }}
+            className="inline-flex items-center gap-2"
+          >
+            {video.creator_avatar ? (
+              <img
+                src={video.creator_avatar}
+                alt=""
+                className="size-8 rounded-full border border-white/30 object-cover"
+              />
+            ) : (
+              <span className="flex size-8 items-center justify-center rounded-full border border-white/30 bg-zinc-800 text-[12px] font-semibold text-white">
+                {(video.creator_name || creatorHandle).charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className="text-[14px] font-bold text-white drop-shadow-md">
+              @{creatorHandle}
+            </span>
+          </Link>
+          {showDescriptions && captionText ? (
+            <p className="mt-1.5 line-clamp-3 break-words text-[13px] leading-relaxed text-white drop-shadow-md">
+              {captionText}
+            </p>
+          ) : null}
+        </div>
+      )}
+
+      {/* Right-side actions */}
+      {!commentsOpen && (
+        <div
+          className="absolute right-3 z-30 flex flex-col items-center gap-4"
+          style={{ bottom: "calc(5.8rem + env(safe-area-inset-bottom, 0px))" }}
+        >
+          {!isOwnVideo && (
+            <div className="relative mb-1">
+              <Link
+                to="/profile/$handle"
+                params={{ handle: creatorHandle }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {video.creator_avatar ? (
+                  <img
+                    src={video.creator_avatar}
+                    alt=""
+                    className="size-10 rounded-full border-2 border-white object-cover"
+                  />
+                ) : (
+                  <span className="flex size-10 items-center justify-center rounded-full border-2 border-white bg-zinc-800 text-[14px] font-semibold text-white">
+                    {(video.creator_name || creatorHandle).charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </Link>
+              {!following && (
+                <button
+                  type="button"
+                  aria-label={`Follow @${creatorHandle}`}
+                  onClick={handleFollow}
+                  className="absolute -bottom-1.5 left-1/2 flex h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-red-500 text-white"
+                >
+                  <Plus className="size-3" />
+                </button>
               )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Bottom-left info */}
-        {!commentsOpen && (
-          <div
-            className="pointer-events-auto absolute left-4 right-20 z-30"
-            style={{ bottom: "calc(5.8rem + env(safe-area-inset-bottom, 0px))" }}
-          >
-            <Link
-              to="/profile/$handle"
-              params={{ handle: creatorHandle }}
-              className="inline-flex items-center gap-2"
-            >
-              {video.creator_avatar ? (
-                <img
-                  src={video.creator_avatar}
-                  alt=""
-                  className="size-8 rounded-full border border-white/30 object-cover"
-                />
-              ) : (
-                <span className="flex size-8 items-center justify-center rounded-full border border-white/30 bg-zinc-800 text-[12px] font-semibold text-white">
-                  {(video.creator_name || creatorHandle).charAt(0).toUpperCase()}
-                </span>
+          <button type="button" onClick={handleLike} className="flex flex-col items-center gap-1">
+            <Heart
+              className={cn(
+                "size-7 drop-shadow",
+                liked ? "fill-red-500 text-red-500" : "text-white",
               )}
-              <span className="text-[14px] font-bold text-white drop-shadow-md">
-                @{creatorHandle}
-              </span>
-            </Link>
-            {showDescriptions && captionText ? (
-              <p className="mt-1.5 line-clamp-3 break-words text-[13px] leading-relaxed text-white drop-shadow-md">
-                {captionText}
-              </p>
-            ) : null}
-            <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-zinc-300 drop-shadow">
-              <Eye className="size-3" />
-              {fmtCount(viewCount)} {viewCount === 1 ? "view" : "views"}
-            </p>
-          </div>
-        )}
-
-        {/* Right-side actions */}
-        {!commentsOpen && (
-          <div
-            className="absolute right-3 z-30 flex flex-col items-center gap-4"
-            style={{ bottom: "calc(5.8rem + env(safe-area-inset-bottom, 0px))" }}
-          >
-            {/* Creator avatar + follow badge */}
-            {!isOwnVideo && (
-              <div className="relative mb-1">
-                <Link
-                  to="/profile/$handle"
-                  params={{ handle: creatorHandle }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {video.creator_avatar ? (
-                    <img
-                      src={video.creator_avatar}
-                      alt=""
-                      className="size-10 rounded-full border-2 border-white object-cover"
-                    />
-                  ) : (
-                    <span className="flex size-10 items-center justify-center rounded-full border-2 border-white bg-zinc-800 text-[14px] font-semibold text-white">
-                      {(video.creator_name || creatorHandle).charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                </Link>
-                {!following && (
-                  <button
-                    type="button"
-                    aria-label={`Follow @${creatorHandle}`}
-                    onClick={handleFollow}
-                    className="absolute -bottom-1.5 left-1/2 flex h-[18px] w-[18px] -translate-x-1/2 items-center justify-center rounded-full bg-red-500 text-white"
-                  >
-                    <Plus className="size-3" />
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Like */}
-            <button type="button" onClick={handleLike} className="flex flex-col items-center gap-1">
-              <Heart
-                className={cn(
-                  "size-7 drop-shadow",
-                  liked ? "fill-red-500 text-red-500" : "text-white",
-                )}
-              />
+            />
+            {!hideLikeCounts && (
               <span className="text-[11px] font-medium text-white drop-shadow">
                 {fmtCount(likeCount)}
               </span>
-            </button>
+            )}
+          </button>
 
-            {/* Comment */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSetCommentsOpen(true);
+            }}
+            className="flex flex-col items-center gap-1"
+          >
+            <MessageCircle className="size-7 text-white drop-shadow" />
+            <span className="text-[11px] font-medium text-white drop-shadow">
+              {fmtCount(video.comment_count)}
+            </span>
+          </button>
+
+          <button type="button" onClick={handleSave} className="flex flex-col items-center gap-1">
+            <Bookmark
+              className={cn(
+                "size-7 drop-shadow",
+                saved ? "fill-yellow-400 text-yellow-400" : "text-white",
+              )}
+            />
+          </button>
+
+          <button type="button" onClick={handleShare} className="flex flex-col items-center gap-1">
+            <Share2 className="size-7 text-white drop-shadow" />
+          </button>
+
+          {isOwnVideo && (
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSetCommentsOpen(true);
-              }}
-              className="flex flex-col items-center gap-1"
+              aria-label="Delete post"
+              onClick={handleDelete}
+              className="flex flex-col items-center gap-1 text-zinc-300 hover:text-red-400"
             >
-              <MessageCircle className="size-7 text-white drop-shadow" />
-              <span className="text-[11px] font-medium text-white drop-shadow">
-                {fmtCount(video.comment_count)}
-              </span>
+              <Trash2 className="size-5 drop-shadow" />
             </button>
-
-            {/* Save */}
-            <button type="button" onClick={handleSave} className="flex flex-col items-center gap-1">
-              <Bookmark
-                className={cn(
-                  "size-7 drop-shadow",
-                  saved ? "fill-yellow-400 text-yellow-400" : "text-white",
-                )}
-              />
-            </button>
-
-            {/* Share */}
-            <button type="button" onClick={handleShare} className="flex flex-col items-center gap-1">
-              <Share2 className="size-7 text-white drop-shadow" />
-            </button>
-
-            {/* Delete own post */}
-            {isOwnVideo && (
-              <button
-                type="button"
-                aria-label="Delete post"
-                onClick={handleDelete}
-                className="flex flex-col items-center gap-1 text-zinc-300 hover:text-red-400"
-              >
-                <Trash2 className="size-5 drop-shadow" />
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -821,7 +1287,7 @@ function UploadProgressBanner({
   return (
     <div
       className="fixed left-1/2 z-40 w-full max-w-[406px] -translate-x-1/2 space-y-2 px-2"
-      style={{ top: "calc(2.5rem + env(safe-area-inset-top, 0px))" }}
+      style={{ top: "calc(5.2rem + env(safe-area-inset-top, 0px))" }}
     >
       {jobs.map((job) => {
         const thumb = job.input.coverPreviewUrl || job.input.previewUrl;
@@ -859,6 +1325,7 @@ function UploadProgressBanner({
                 )}
               >
                 {job.status === "uploading" && `Uploading… ${job.progress}%`}
+                {job.status === "processing" && "Processing media…"}
                 {job.status === "publishing" && "Publishing post…"}
                 {job.status === "done" && "Posted!"}
                 {job.status === "error" && (job.error || "Upload failed")}
@@ -867,11 +1334,7 @@ function UploadProgressBanner({
                 <div
                   className={cn(
                     "h-full rounded-full transition-all duration-200",
-                    job.status === "error"
-                      ? "bg-red-500"
-                      : job.status === "done"
-                        ? "bg-green-500"
-                        : "bg-red-500",
+                    job.status === "done" ? "bg-green-500" : "bg-red-500",
                   )}
                   style={{ width: `${job.progress}%` }}
                 />
@@ -908,7 +1371,7 @@ function UploadProgressBanner({
 function Home() {
   const auth = useAuth();
   const upload = useUpload();
-  const { v: targetVideoId } = Route.useSearch();
+  const { v: targetVideoId, algo: algoParam } = Route.useSearch();
 
   const [videos, setVideos] = useState<FeedVideo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -916,18 +1379,26 @@ function Home() {
   const [soundUnlocked, setSoundUnlocked] = useState(false);
   const [autoplay, setAutoplay] = useState(true);
   const [showDescriptions, setShowDescriptions] = useState(true);
+  const [hideLikeCounts, setHideLikeCounts] = useState(false);
   const [commentsOpenFor, setCommentsOpenFor] = useState<string | null>(null);
+  const [algorithmOpen, setAlgorithmOpen] = useState(algoParam === "1");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [algoVersion, setAlgoVersion] = useState(0);
   const feedRef = useRef<HTMLDivElement>(null);
   const viewedIds = useRef<Set<string>>(new Set());
 
-  // Load user display/playback preferences (sound is always ON — no mute icon)
+  useEffect(() => {
+    if (algoParam === "1") setAlgorithmOpen(true);
+  }, [algoParam]);
+
   useEffect(() => {
     const prefs = readPreferences();
     setAutoplay(prefs.autoplay);
     setShowDescriptions(prefs.showDescriptions);
+    setHideLikeCounts(Boolean(prefs.hideLikeCounts));
   }, []);
 
-  // Automatically unlock audio on the very first user gesture anywhere in the app
+  // Automatically unlock audio on first user gesture anywhere in the app
   useEffect(() => {
     if (soundUnlocked) return;
     const unlock = () => setSoundUnlocked(true);
@@ -939,7 +1410,7 @@ function Home() {
     };
   }, [soundUnlocked]);
 
-  // Load real user videos only (and refresh whenever a background upload completes)
+  // Load real user videos ranked by watch-intent algorithm
   useEffect(() => {
     if (auth.loading || !auth.user) return;
     if (videos.length === 0) setLoading(true);
@@ -948,7 +1419,6 @@ function Home() {
       .then(() => api.feed())
       .then((data: FeedVideo[]) => {
         let list = Array.isArray(data) ? data : [];
-        // If deep-linked via /?v=<id>, put that video first
         if (targetVideoId) {
           const idx = list.findIndex((x) => x.id === targetVideoId);
           if (idx > 0) {
@@ -957,16 +1427,15 @@ function Home() {
           }
         }
         setVideos(list);
-        if (upload.completedVersion > 0 && !targetVideoId) {
+        if ((upload.completedVersion > 0 || algoVersion > 0) && !targetVideoId) {
           setActiveIndex(0);
           feedRef.current?.scrollTo({ top: 0, behavior: "smooth" });
         }
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [auth.loading, auth.user?.userId, targetVideoId, upload.completedVersion]);
+  }, [auth.loading, auth.user?.userId, targetVideoId, upload.completedVersion, algoVersion]);
 
-  // IntersectionObserver to track active card
   useEffect(() => {
     const container = feedRef.current;
     if (!container || loading || videos.length === 0) return;
@@ -989,6 +1458,23 @@ function Home() {
     return () => observer.disconnect();
   }, [loading, videos.length]);
 
+  const jumpToVideo = (id: string) => {
+    const idx = videos.findIndex((x) => x.id === id);
+    if (idx !== -1) {
+      setActiveIndex(idx);
+      const cards = feedRef.current?.querySelectorAll("[data-card]");
+      const target = cards?.[idx] as HTMLElement | undefined;
+      target?.scrollIntoView({ behavior: "instant" as ScrollBehavior });
+    } else {
+      api.getVideo(id).then((v: FeedVideo | null) => {
+        if (!v?.id) return;
+        setVideos((prev) => [v, ...prev.filter((x) => x.id !== v.id)]);
+        setActiveIndex(0);
+        feedRef.current?.scrollTo({ top: 0 });
+      });
+    }
+  };
+
   if (loading) {
     return (
       <div className="fixed inset-0 overflow-hidden bg-black">
@@ -1006,24 +1492,45 @@ function Home() {
   return (
     <div
       className="fixed inset-0 overflow-hidden"
-      style={{
-        backgroundColor: "var(--tiko-bg, #000000)",
-      }}
+      style={{ backgroundColor: "var(--tiko-bg, #000000)" }}
     >
+      {/* Top overlay bar: Preference / Algorithm SVG (top-left) + Search SVG (top-right) */}
+      {!commentsOpenFor && !algorithmOpen && !searchOpen && (
+        <div
+          className="pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex max-w-[430px] items-center justify-between px-4"
+          style={{ paddingTop: "calc(1.75rem + env(safe-area-inset-top, 0px))" }}
+        >
+          <button
+            type="button"
+            aria-label="Your algorithm"
+            onClick={() => setAlgorithmOpen(true)}
+            className="pointer-events-auto flex size-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md hover:bg-black/55"
+          >
+            <SlidersHorizontal className="size-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Search videos and accounts"
+            onClick={() => setSearchOpen(true)}
+            className="pointer-events-auto flex size-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md hover:bg-black/55"
+          >
+            <Search className="size-5" />
+          </button>
+        </div>
+      )}
+
       <UploadProgressBanner
         jobs={upload.jobs}
         onRetry={upload.retryUpload}
         onDismiss={upload.dismissUpload}
       />
-      <div
-        className="mx-auto h-full bg-black"
-        style={{ maxWidth: 430, overflow: "hidden" }}
-      >
+
+      <div className="mx-auto h-full bg-black" style={{ maxWidth: 430, overflow: "hidden" }}>
         <div
           ref={feedRef}
           className={cn(
             "h-full snap-y snap-mandatory overscroll-none",
-            commentsOpenFor ? "overflow-y-hidden" : "overflow-y-scroll",
+            commentsOpenFor || algorithmOpen || searchOpen ? "overflow-y-hidden" : "overflow-y-scroll",
           )}
         >
           {videos.length === 0 ? (
@@ -1053,6 +1560,7 @@ function Home() {
                   soundUnlocked={soundUnlocked}
                   autoplay={autoplay}
                   showDescriptions={showDescriptions}
+                  hideLikeCounts={hideLikeCounts}
                   commentsOpen={commentsOpenFor === video.id}
                   onSetCommentsOpen={(open) => setCommentsOpenFor(open ? video.id : null)}
                   onUnlockSound={() => setSoundUnlocked(true)}
@@ -1068,7 +1576,23 @@ function Home() {
         </div>
       </div>
 
-      {/* Render CommentsPanel outside the snap/scroll container so fixed positioning & 80/20 layout work everywhere */}
+      {/* 80% Slide-down Algorithm Panel */}
+      {algorithmOpen && (
+        <AlgorithmPanel
+          onClose={() => setAlgorithmOpen(false)}
+          onSaved={() => setAlgoVersion((v) => v + 1)}
+        />
+      )}
+
+      {/* Search Overlay (Accounts + Videos) */}
+      {searchOpen && (
+        <HomeSearchOverlay
+          onClose={() => setSearchOpen(false)}
+          onPickVideo={jumpToVideo}
+        />
+      )}
+
+      {/* 80% Slide-up Comments Panel */}
       {(() => {
         const activeCommentsVideo = commentsOpenFor
           ? videos.find((x) => x.id === commentsOpenFor)
@@ -1095,7 +1619,7 @@ function Home() {
         );
       })()}
 
-      {!commentsOpenFor && <BottomNav />}
+      {!commentsOpenFor && !algorithmOpen && !searchOpen && <BottomNav />}
     </div>
   );
 }

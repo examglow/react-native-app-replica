@@ -23,6 +23,7 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
 import { Route as AuthCompleteRouteImport } from './routes/auth/complete'
+import { Route as MessagesUserIdRouteImport } from './routes/messages/$userId'
 import { Route as MovieIdRouteImport } from './routes/movie/$id'
 import { Route as ProfileHandleRouteImport } from './routes/profile/$handle'
 
@@ -96,6 +97,11 @@ const AuthCompleteRoute = AuthCompleteRouteImport.update({
   path: '/auth/complete',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MessagesUserIdRoute = MessagesUserIdRouteImport.update({
+  id: '/messages/$userId',
+  path: '/messages/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MovieIdRoute = MovieIdRouteImport.update({
   id: '/movie/$id',
   path: '/movie/$id',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/watchlist': typeof WatchlistRoute
   '/auth/complete': typeof AuthCompleteRoute
+  '/messages/$userId': typeof MessagesUserIdRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
 }
@@ -140,6 +147,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/watchlist': typeof WatchlistRoute
   '/auth/complete': typeof AuthCompleteRoute
+  '/messages/$userId': typeof MessagesUserIdRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
 }
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/watchlist': typeof WatchlistRoute
   '/auth/complete': typeof AuthCompleteRoute
+  '/messages/$userId': typeof MessagesUserIdRoute
   '/movie/$id': typeof MovieIdRoute
   '/profile/$handle': typeof ProfileHandleRoute
 }
@@ -179,6 +188,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/watchlist'
     | '/auth/complete'
+    | '/messages/$userId'
     | '/movie/$id'
     | '/profile/$handle'
   fileRoutesByTo: FileRoutesByTo
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/watchlist'
     | '/auth/complete'
+    | '/messages/$userId'
     | '/movie/$id'
     | '/profile/$handle'
   id:
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/watchlist'
     | '/auth/complete'
+    | '/messages/$userId'
     | '/movie/$id'
     | '/profile/$handle'
   fileRoutesById: FileRoutesById
@@ -234,6 +246,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   WatchlistRoute: typeof WatchlistRoute
   AuthCompleteRoute: typeof AuthCompleteRoute
+  MessagesUserIdRoute: typeof MessagesUserIdRoute
   MovieIdRoute: typeof MovieIdRoute
   ProfileHandleRoute: typeof ProfileHandleRoute
 }
@@ -338,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCompleteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/messages/$userId': {
+      id: '/messages/$userId'
+      path: '/messages/$userId'
+      fullPath: '/messages/$userId'
+      preLoaderRoute: typeof MessagesUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/movie/$id': {
       id: '/movie/$id'
       path: '/movie/$id'
@@ -370,6 +390,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   WatchlistRoute: WatchlistRoute,
   AuthCompleteRoute: AuthCompleteRoute,
+  MessagesUserIdRoute: MessagesUserIdRoute,
   MovieIdRoute: MovieIdRoute,
   ProfileHandleRoute: ProfileHandleRoute,
 }

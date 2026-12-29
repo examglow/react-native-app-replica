@@ -9,6 +9,7 @@ export function getDb(): Pool {
       connectionString: process.env["DATABASE_URL"],
       ssl: process.env["NODE_ENV"] === "production" ? { rejectUnauthorized: false } : false,
       max: 10,
+      statement_timeout: 120_000,
     });
   }
   return pool;
@@ -132,6 +133,37 @@ export async function ensureSchema(): Promise<void> {
         size INTEGER NOT NULL,
         data BYTEA NOT NULL,
         created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS messages (
+        id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        sender_id TEXT NOT NULL,
+        recipient_id TEXT NOT NULL,
+        text TEXT NOT NULL,
+        read BOOLEAN DEFAULT false,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, recipient_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_messages_recipient_unread ON messages(recipient_id, read);
+
+      CREATE TABLE IF NOT EXISTS user_algorithm (
+        user_id TEXT PRIMARY KEY,
+        more_topics TEXT[] DEFAULT '{}',
+        less_topics TEXT[] DEFAULT '{}',
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS user_watch_events (
+        user_id TEXT NOT NULL,
+        video_id TEXT NOT NULL,
+        watch_ms INTEGER DEFAULT 0,
+        duration_ms INTEGER DEFAULT 0,
+        completed BOOLEAN DEFAULT false,
+        skipped BOOLEAN DEFAULT false,
+        view_sessions INTEGER DEFAULT 1,
+        updated_at TIMESTAMPTZ DEFAULT NOW(),
+        PRIMARY KEY (user_id, video_id)
       );
     `);
 

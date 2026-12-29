@@ -120,12 +120,15 @@ export const api = {
       .catch(() => ({})),
 
   uploadMedia: async (file: File | Blob, filename?: string): Promise<{ url: string; id: string; mimeType: string }> => {
-    const formData = new FormData();
-    formData.append("file", file, filename || (file instanceof File ? file.name : "upload.bin"));
+    const mime = (file.type || (filename?.endsWith(".jpg") ? "image/jpeg" : filename?.endsWith(".png") ? "image/png" : "application/octet-stream")).split(";")[0]?.trim() || "application/octet-stream";
     const res = await fetch("/api/media/upload", {
       method: "POST",
-      headers: { "x-user-id": getUserId() },
-      body: formData,
+      headers: {
+        "x-user-id": getUserId(),
+        "x-file-type": mime,
+        "Content-Type": mime,
+      },
+      body: file,
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.url) {
@@ -141,8 +144,23 @@ export const api = {
   ): Promise<{ url: string; id: string; mimeType: string }> => {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
+      const mime = (
+        file.type ||
+        (filename?.endsWith(".jpg") || filename?.endsWith(".jpeg")
+          ? "image/jpeg"
+          : filename?.endsWith(".png")
+            ? "image/png"
+            : filename?.endsWith(".webm")
+              ? "video/webm"
+              : "video/mp4")
+      )
+        .split(";")[0]
+        ?.trim() || "application/octet-stream";
+
       xhr.open("POST", "/api/media/upload");
       xhr.setRequestHeader("x-user-id", getUserId());
+      xhr.setRequestHeader("x-file-type", mime);
+      xhr.setRequestHeader("Content-Type", mime);
 
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable && e.total > 0) {
@@ -162,7 +180,7 @@ export const api = {
           resolve({
             url: data.url,
             id: data.id || "",
-            mimeType: data.mimeType || "",
+            mimeType: data.mimeType || mime,
           });
         } else {
           reject(new Error(data?.error || `Upload failed (${xhr.status})`));
@@ -170,16 +188,11 @@ export const api = {
       };
 
       xhr.onerror = () => reject(new Error("Network error during upload"));
-      xhr.ontimeout = () => reject(new Error("Upload timed out"));
-      xhr.timeout = 5 * 60 * 1000;
+      xhr.ontimeout = () => reject(new Error("Upload timed out — try a smaller video"));
+      xhr.timeout = 2 * 60 * 1000;
 
-      const formData = new FormData();
-      formData.append(
-        "file",
-        file,
-        filename || (file instanceof File ? file.name : "upload.bin"),
-      );
-      xhr.send(formData);
+      // Send raw binary directly — avoids multipart buffering & parsing stalls
+      xhr.send(file);
     });
   },
 
@@ -297,4 +310,55 @@ export const api = {
     fetch("/api/notifications", { method: "DELETE", headers: h() })
       .then((r) => r.json())
       .catch(() => ({})),
+
+  // Messages / DM
+  getThreads: () =>
+    fetch("/api/messages/threads", { headers: h() })
+      .then((r) => r.json())
+      .catch(() => []),
+
+  getMessages: (peerId: string) =>
+    fetch(`/api/messages/${encodeURIComponent(peerId)}`, { headers: h() })
+      .then((r) => r.json())
+      .catch(() => ({ peer: null, messages: [] })),
+
+  sendMessage: async (peerId: string, text: string) => {
+    const res = await fetch(`/api/messages/${encodeURIComponent(peerId)}`, {
+      method: "POST",
+      headers: h(),
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json().catch(() => ({ error: "Failed to send" }));
+    if (!res.ok) throw new Error(data?.error || "Failed to send message");
+    return data;
+  },
+
+  // Algorithm & watch intent tracking
+  getAlgorithm: () =>
+    fetch("/api/algorithm", { headers: h() })
+      .then((r) => r.json())
+      .catch(() => null),
+
+  updateAlgorithm: (payload: { moreTopics?: string[]; lessTopics?: string[]; reset?: boolean }) =>
+    fetch("/api/algorithm", {
+      method: "PUT",
+      headers: h(),
+      body: JSON.stringify(payload),
+    })
+      .then((r) => r.json())
+      .catch(() => null),
+
+  trackWatchEvent: (payload: {
+    videoId: string;
+    watchMs: number;
+    durationMs: number;
+    completed?: boolean;
+    skipped?: boolean;
+  }) =>
+    fetch("/api/algorithm/event", {
+      method: "POST",
+      headers: h(),
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {}),
 };

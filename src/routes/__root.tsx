@@ -202,7 +202,25 @@ function RootComponent() {
             <AuthGate>
               <Outlet />
             </AuthGate>
-            <Toaster position="top-center" theme="dark" />
+            <Toaster
+              position="bottom-center"
+              offset={84}
+              duration={2000}
+              toastOptions={{
+                style: {
+                  background: "rgba(255, 255, 255, 0.94)",
+                  color: "#09090b",
+                  border: "none",
+                  borderRadius: "9999px",
+                  padding: "8px 16px",
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  width: "fit-content",
+                  margin: "0 auto",
+                  boxShadow: "0 8px 24px rgba(0,0,0,0.28)",
+                },
+              }}
+            />
           </UploadProvider>
         </StoreProvider>
       </AuthProvider>

@@ -33,7 +33,7 @@ export type UploadJob = {
   id: string;
   input: UploadJobInput;
   progress: number; // 0..100
-  status: "uploading" | "publishing" | "done" | "error";
+  status: "uploading" | "processing" | "publishing" | "done" | "error";
   error?: string;
   createdVideo?: Record<string, unknown>;
 };
@@ -73,30 +73,38 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       update({ status: "uploading", progress: 2, error: undefined });
 
       const hasCover = input.mediaType === "video" && Boolean(input.coverBlob);
-      const mainShare = hasCover ? 82 : 90;
+      const mainShare = hasCover ? 80 : 90;
 
-      // 1. Upload main media file with real XHR progress
+      // 1. Upload main media file with real byte progress (raw binary stream)
       const uploadedMain = await api.uploadMediaWithProgress(
         input.file,
         input.file.name,
         (pct) => {
           const scaled = Math.max(2, Math.round((pct / 100) * mainShare));
-          update({ progress: scaled });
+          update({
+            progress: scaled,
+            status: pct >= 100 ? "processing" : "uploading",
+          });
         },
       );
 
-      // 2. Upload cover thumbnail for video posts
+      // 2. Upload cover thumbnail (never let a cover failure trap the post at 82%)
       let thumbnailUrl = input.mediaType === "image" ? uploadedMain.url : "";
       if (hasCover && input.coverBlob) {
-        const uploadedCover = await api.uploadMediaWithProgress(
-          input.coverBlob,
-          "cover.jpg",
-          (pct) => {
-            const scaled = mainShare + Math.round((pct / 100) * 10);
-            update({ progress: Math.min(93, scaled) });
-          },
-        );
-        thumbnailUrl = uploadedCover.url;
+        update({ status: "processing", progress: 86 });
+        try {
+          const uploadedCover = await api.uploadMediaWithProgress(
+            input.coverBlob,
+            "cover.jpg",
+            (pct) => {
+              const scaled = 86 + Math.round((pct / 100) * 8);
+              update({ progress: Math.min(94, scaled) });
+            },
+          );
+          thumbnailUrl = uploadedCover.url;
+        } catch (coverErr) {
+          console.warn("Cover upload skipped:", coverErr);
+        }
       }
 
       // 3. Publish database post record
@@ -130,18 +138,17 @@ export function UploadProvider({ children }: { children: ReactNode }) {
 
       update({ status: "done", progress: 100, createdVideo: created });
       setCompletedVersion((v) => v + 1);
-      toast.success(input.mediaType === "image" ? "Post published!" : "Video posted!");
 
       // Remove completed loading card shortly after so real DB post takes its place
       setTimeout(() => {
         setJobs((prev) => prev.filter((j) => j.id !== id));
         revokeUrls(inputMapRef.current.get(id));
         inputMapRef.current.delete(id);
-      }, 1500);
+      }, 1200);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Upload failed";
       update({ status: "error", error: msg });
-      toast.error(`Post failed: ${msg}`);
+      toast.error(msg);
     }
   }, []);
 

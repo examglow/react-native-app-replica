@@ -232,6 +232,25 @@ body {
   animation: tiko-slide-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes tiko-slide-down {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.tiko-slide-down {
+  animation: tiko-slide-down 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tiko-dotted-bg {
+  background-color: #050507;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
 html.tiko-high-contrast {
   filter: contrast(1.18);
 }
