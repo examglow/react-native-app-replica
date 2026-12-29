@@ -93,16 +93,24 @@ export const api = {
       .then((r) => r.json())
       .catch(() => []),
 
-  postComment: async (id: string, text: string) => {
+  postComment: async (id: string, text: string, parentId?: string | null) => {
     const res = await fetch(`/api/videos/${id}/comments`, {
       method: "POST",
       headers: h(),
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, parentId: parentId || null }),
     });
     const data = await res.json().catch(() => ({ error: "Failed to post comment" }));
     if (!res.ok) return { error: data?.error || "Failed to post comment" };
     return data;
   },
+
+  toggleCommentLike: (commentId: string) =>
+    fetch(`/api/comments/${encodeURIComponent(commentId)}/like`, {
+      method: "POST",
+      headers: h(),
+    })
+      .then((r) => r.json())
+      .catch(() => ({})),
 
   deleteComment: (videoId: string, commentId: string) =>
     fetch(`/api/videos/${videoId}/comments?commentId=${encodeURIComponent(commentId)}`, {

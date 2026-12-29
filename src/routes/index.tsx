@@ -67,10 +67,13 @@ type FeedVideo = {
 type Comment = {
   id: string;
   user_id?: string;
+  parent_id?: string | null;
   text: string;
   user_name: string;
   user_handle: string;
   user_avatar: string;
+  like_count?: number;
+  liked_by_user?: number;
   created_at: string;
 };
 
@@ -597,10 +600,13 @@ function CommentsPanel({
 }) {
   const auth = useAuth();
   const navigate = useNavigate();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<{ parentId: string; handle: string } | null>(null);
+  const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -630,6 +636,16 @@ function CommentsPanel({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const startReply = (parentId: string, handle: string) => {
+    if (!auth.user) {
+      void navigate({ to: "/signin" });
+      return;
+    }
+    setReplyingTo({ parentId, handle });
+    setExpandedThreads((prev) => ({ ...prev, [parentId]: true }));
+    setTimeout(() => inputRef.current?.focus(), 40);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth.user) {
@@ -639,26 +655,32 @@ function CommentsPanel({
     const clean = text.trim();
     if (!clean || posting) return;
 
+    const parentId = replyingTo?.parentId ?? null;
     setPosting(true);
-    const res = await api.postComment(videoId, clean);
+    const res = await api.postComment(videoId, clean, parentId);
     setPosting(false);
 
     if (res?.id) {
+      const added: Comment = {
+        ...res,
+        parent_id: parentId,
+        user_id: auth.user!.userId,
+        user_name: res.user_name || auth.user!.name || "You",
+        user_handle: res.user_handle || auth.user!.handle || "you",
+        user_avatar: res.user_avatar || auth.user!.avatar || "",
+        like_count: 0,
+        liked_by_user: 0,
+      };
       setComments((prev) => {
-        const next = [
-          ...prev,
-          {
-            ...res,
-            user_id: auth.user!.userId,
-            user_name: res.user_name || auth.user!.name || "You",
-            user_handle: res.user_handle || auth.user!.handle || "you",
-            user_avatar: res.user_avatar || auth.user!.avatar || "",
-          },
-        ];
+        const next = [...prev, added];
         onCountChange(next.length);
         return next;
       });
+      if (parentId) {
+        setExpandedThreads((prev) => ({ ...prev, [parentId]: true }));
+      }
       setText("");
+      setReplyingTo(null);
     } else {
       toast.error(res?.error || "Could not post comment");
     }
@@ -668,7 +690,7 @@ function CommentsPanel({
     const res = await api.deleteComment(videoId, commentId);
     if (res?.ok) {
       setComments((prev) => {
-        const next = prev.filter((c) => c.id !== commentId);
+        const next = prev.filter((c) => c.id !== commentId && c.parent_id !== commentId);
         onCountChange(next.length);
         return next;
       });
@@ -677,7 +699,136 @@ function CommentsPanel({
     }
   };
 
+  const handleLikeComment = async (commentId: string) => {
+    if (!auth.user) {
+      void navigate({ to: "/signin" });
+      return;
+    }
+    // Optimistic update
+    setComments((prev) =>
+      prev.map((c) => {
+        if (c.id !== commentId) return c;
+        const wasLiked = c.liked_by_user === 1;
+        return {
+          ...c,
+          liked_by_user: wasLiked ? 0 : 1,
+          like_count: Math.max(0, (c.like_count ?? 0) + (wasLiked ? -1 : 1)),
+        };
+      }),
+    );
+    const res = await api.toggleCommentLike(commentId);
+    if (typeof res?.count === "number") {
+      setComments((prev) =>
+        prev.map((c) =>
+          c.id === commentId
+            ? { ...c, liked_by_user: res.liked ? 1 : 0, like_count: res.count }
+            : c,
+        ),
+      );
+    }
+  };
+
+  const topLevel = comments.filter((c) => !c.parent_id);
+  const repliesByParent = new Map<string, Comment[]>();
+  for (const c of comments) {
+    if (!c.parent_id) continue;
+    const list = repliesByParent.get(c.parent_id) ?? [];
+    list.push(c);
+    repliesByParent.set(c.parent_id, list);
+  }
+
   const displayCount = loading ? initialCount : comments.length;
+
+  const renderCommentRow = (c: Comment, rootParentId: string, isReply = false) => {
+    const handle = c.user_handle || "user";
+    const liked = c.liked_by_user === 1;
+    const likeCnt = c.like_count ?? 0;
+    const canDelete =
+      auth.user &&
+      (auth.user.userId === c.user_id || auth.user.userId === videoCreatorId);
+
+    return (
+      <div key={c.id} className="flex items-start gap-2.5">
+        <Link
+          to="/profile/$handle"
+          params={{ handle }}
+          onClick={onClose}
+          className="shrink-0"
+        >
+          {c.user_avatar ? (
+            <img
+              src={c.user_avatar}
+              alt=""
+              className={cn("rounded-full object-cover", isReply ? "size-7" : "size-9")}
+            />
+          ) : (
+            <span
+              className={cn(
+                "flex items-center justify-center rounded-full bg-zinc-800 font-semibold text-white",
+                isReply ? "size-7 text-[10px]" : "size-9 text-[12px]",
+              )}
+            >
+              {(c.user_name || handle).charAt(0).toUpperCase()}
+            </span>
+          )}
+        </Link>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2">
+            <Link
+              to="/profile/$handle"
+              params={{ handle }}
+              onClick={onClose}
+              className="text-[13px] font-semibold text-white hover:underline"
+            >
+              @{handle}
+            </Link>
+            <span className="text-[11px] text-zinc-500">{timeAgo(c.created_at)}</span>
+          </div>
+          <p className="mt-0.5 break-words text-[14px] leading-snug text-zinc-200">{c.text}</p>
+          <div className="mt-1 flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => startReply(rootParentId, handle)}
+              className="text-[12px] font-medium text-zinc-400 hover:text-white"
+            >
+              Reply
+            </button>
+            {canDelete && (
+              <button
+                type="button"
+                aria-label="Delete comment"
+                onClick={() => handleDelete(c.id)}
+                className="text-[12px] text-zinc-500 hover:text-red-400"
+              >
+                Delete
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Right-side Like button + count */}
+        <button
+          type="button"
+          aria-label={liked ? "Unlike comment" : "Like comment"}
+          onClick={() => handleLikeComment(c.id)}
+          className="flex shrink-0 flex-col items-center gap-0.5 pt-1 pl-1"
+        >
+          <Heart
+            className={cn(
+              "size-4 transition-colors",
+              liked ? "fill-red-500 text-red-500" : "text-zinc-500 hover:text-zinc-300",
+            )}
+          />
+          {likeCnt > 0 && (
+            <span className={cn("text-[10px]", liked ? "text-red-400" : "text-zinc-500")}>
+              {fmtCount(likeCnt)}
+            </span>
+          )}
+        </button>
+      </div>
+    );
+  };
 
   return (
     <div
@@ -719,7 +870,7 @@ function CommentsPanel({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-3">
           {!allowComments ? (
             <p className="pt-10 text-center text-[14px] text-zinc-500">
               Comments are turned off for this post.
@@ -736,57 +887,46 @@ function CommentsPanel({
                 </div>
               ))}
             </div>
-          ) : comments.length === 0 ? (
+          ) : topLevel.length === 0 ? (
             <p className="pt-10 text-center text-[14px] text-zinc-500">
               Be the first to comment
             </p>
           ) : (
-            comments.map((c) => {
-              const handle = c.user_handle || "user";
-              const canDelete =
-                auth.user &&
-                (auth.user.userId === c.user_id || auth.user.userId === videoCreatorId);
+            topLevel.map((c) => {
+              const replies = repliesByParent.get(c.id) ?? [];
+              const expanded = Boolean(expandedThreads[c.id]) || replies.length <= 2;
               return (
-                <div key={c.id} className="flex items-start gap-3">
-                  <Link
-                    to="/profile/$handle"
-                    params={{ handle }}
-                    onClick={onClose}
-                    className="shrink-0"
-                  >
-                    {c.user_avatar ? (
-                      <img src={c.user_avatar} alt="" className="size-9 rounded-full object-cover" />
-                    ) : (
-                      <span className="flex size-9 items-center justify-center rounded-full bg-zinc-800 text-[12px] font-semibold text-white">
-                        {(c.user_name || handle).charAt(0).toUpperCase()}
-                      </span>
-                    )}
-                  </Link>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-2">
-                      <Link
-                        to="/profile/$handle"
-                        params={{ handle }}
-                        onClick={onClose}
-                        className="text-[13px] font-semibold text-white hover:underline"
-                      >
-                        @{handle}
-                      </Link>
-                      <span className="text-[11px] text-zinc-500">{timeAgo(c.created_at)}</span>
+                <div key={c.id} className="space-y-2.5">
+                  {renderCommentRow(c, c.id, false)}
+                  {replies.length > 0 && (
+                    <div className="ml-11 space-y-3 border-l border-zinc-800 pl-3">
+                      {expanded ? (
+                        <>
+                          {replies.map((r) => renderCommentRow(r, c.id, true))}
+                          {replies.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedThreads((prev) => ({ ...prev, [c.id]: false }))
+                              }
+                              className="text-[12px] font-medium text-zinc-500 hover:text-zinc-300"
+                            >
+                              Hide replies
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedThreads((prev) => ({ ...prev, [c.id]: true }))
+                          }
+                          className="text-[12px] font-medium text-zinc-400 hover:text-white"
+                        >
+                          ── View {replies.length} {replies.length === 1 ? "reply" : "replies"}
+                        </button>
+                      )}
                     </div>
-                    <p className="mt-0.5 break-words text-[14px] leading-snug text-zinc-200">
-                      {c.text}
-                    </p>
-                  </div>
-                  {canDelete && (
-                    <button
-                      type="button"
-                      aria-label="Delete comment"
-                      onClick={() => handleDelete(c.id)}
-                      className="p-1 text-zinc-500 hover:text-red-400"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
                   )}
                 </div>
               );
@@ -795,33 +935,56 @@ function CommentsPanel({
         </div>
 
         {allowComments && (
-          <form
-            onSubmit={submit}
-            className="flex shrink-0 items-center gap-3 border-t border-zinc-800 bg-zinc-950 px-4 pt-3"
+          <div
+            className="shrink-0 border-t border-zinc-800 bg-zinc-950"
             style={{ paddingBottom: "calc(0.9rem + env(safe-area-inset-bottom, 0px))" }}
           >
-            {auth.user?.avatar ? (
-              <img src={auth.user.avatar} alt="" className="size-9 shrink-0 rounded-full object-cover" />
-            ) : (
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[12px] font-semibold text-white">
-                {(auth.user?.name || auth.user?.handle || "?").charAt(0).toUpperCase()}
-              </span>
+            {replyingTo && (
+              <div className="flex items-center justify-between bg-zinc-900 px-4 py-1.5 text-[12px] text-zinc-300">
+                <span>
+                  Replying to <b className="text-white">@{replyingTo.handle}</b>
+                </span>
+                <button
+                  type="button"
+                  aria-label="Cancel reply"
+                  onClick={() => setReplyingTo(null)}
+                  className="text-zinc-400 hover:text-white"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
             )}
-            <input
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={auth.user ? "Add a comment..." : "Sign in to comment..."}
-              className="min-w-0 flex-1 rounded-full bg-zinc-800 px-4 py-2.5 text-[14px] text-white outline-none placeholder:text-zinc-500 focus:ring-1 focus:ring-zinc-600"
-            />
-            <button
-              type="submit"
-              disabled={!text.trim() || posting}
-              aria-label="Send comment"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-600 text-white transition-opacity disabled:bg-zinc-800 disabled:text-zinc-600"
-            >
-              <Send className="size-4" />
-            </button>
-          </form>
+            <form onSubmit={submit} className="flex items-center gap-3 px-4 pt-3">
+              {auth.user?.avatar ? (
+                <img src={auth.user.avatar} alt="" className="size-9 shrink-0 rounded-full object-cover" />
+              ) : (
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[12px] font-semibold text-white">
+                  {(auth.user?.name || auth.user?.handle || "?").charAt(0).toUpperCase()}
+                </span>
+              )}
+              <input
+                ref={inputRef}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={
+                  replyingTo
+                    ? `Reply to @${replyingTo.handle}…`
+                    : auth.user
+                      ? "Add a comment..."
+                      : "Sign in to comment..."
+                }
+                className="min-w-0 flex-1 rounded-full bg-zinc-800 px-4 py-2.5 text-[14px] text-white outline-none placeholder:text-zinc-500 focus:ring-1 focus:ring-zinc-600"
+              />
+              <button
+                type="submit"
+                disabled={!text.trim() || posting}
+                aria-label="Send comment"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-600 text-white transition-opacity disabled:bg-zinc-800 disabled:text-zinc-600"
+              >
+                <Send className="size-4" />
+              </button>
+            </form>
+          </div>
         )}
       </div>
     </div>

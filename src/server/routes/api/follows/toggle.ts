@@ -1,17 +1,18 @@
 import { defineEventHandler, getHeader, readBody } from "h3";
 import { ensureSchema, getDb } from "../../../../lib/db";
+import { sendPushToUser } from "../../../../lib/push-server";
 
 export default defineEventHandler(async (event) => {
   await ensureSchema();
   const followerId = getHeader(event, "x-user-id");
-  const { targetId } = (await readBody(event)) ?? {};
+  const { targetId } = ((await readBody(event)) ?? {}) as { targetId?: string };
   if (!followerId || !targetId) return { error: "Missing params" };
   if (followerId === targetId) return { error: "Cannot follow yourself", following: false };
 
   const db = getDb();
   const { rows } = await db.query(
     `SELECT 1 FROM follows WHERE follower_id=$1 AND following_id=$2`,
-    [followerId, targetId]
+    [followerId, targetId],
   );
 
   let following: boolean;
@@ -23,13 +24,21 @@ export default defineEventHandler(async (event) => {
     following = true;
     const { rows: existing } = await db.query(
       `SELECT 1 FROM notifications WHERE user_id=$1 AND from_user_id=$2 AND type='follow'`,
-      [targetId, followerId]
+      [targetId, followerId],
     );
     if (existing.length === 0) {
       await db.query(
         `INSERT INTO notifications(user_id, from_user_id, type) VALUES($1,$2,'follow')`,
-        [targetId, followerId]
+        [targetId, followerId],
       );
+      const { rows: uRows } = await db.query(`SELECT name, handle FROM users WHERE id = $1`, [followerId]);
+      const actor = uRows[0]?.handle ? `@${uRows[0].handle}` : uRows[0]?.name || "Someone";
+      void sendPushToUser(targetId, {
+        title: "Tiko",
+        body: `${actor} started following you`,
+        url: uRows[0]?.handle ? `/profile/${encodeURIComponent(uRows[0].handle)}` : "/notifications",
+        tag: `follow_${followerId}`,
+      });
     }
   }
   return { following };

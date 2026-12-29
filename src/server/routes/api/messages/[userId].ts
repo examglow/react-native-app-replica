@@ -1,5 +1,6 @@
 import { defineEventHandler, getHeader, getRouterParam, readBody, setResponseStatus } from "h3";
 import { ensureSchema, getDb } from "../../../../lib/db";
+import { sendPushToUser } from "../../../../lib/push-server";
 
 export default defineEventHandler(async (event) => {
   await ensureSchema();
@@ -47,6 +48,14 @@ export default defineEventHandler(async (event) => {
        RETURNING id, sender_id, recipient_id, text, read, created_at`,
       [userId, peerId, text]
     );
+    const { rows: sRows } = await db.query(`SELECT name, handle FROM users WHERE id = $1`, [userId]);
+    const sender = sRows[0]?.name || (sRows[0]?.handle ? `@${sRows[0].handle}` : "New message");
+    void sendPushToUser(peerId, {
+      title: sender,
+      body: text.slice(0, 100),
+      url: `/messages/${encodeURIComponent(userId)}`,
+      tag: `dm_${userId}`,
+    });
     return rows[0];
   }
 

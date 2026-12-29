@@ -98,8 +98,18 @@ export async function ensureSchema(): Promise<void> {
         id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
         video_id TEXT NOT NULL,
         user_id TEXT NOT NULL,
+        parent_id TEXT,
         text TEXT NOT NULL,
         created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      ALTER TABLE comments ADD COLUMN IF NOT EXISTS parent_id TEXT;
+
+      CREATE TABLE IF NOT EXISTS comment_likes (
+        user_id TEXT NOT NULL,
+        comment_id TEXT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        PRIMARY KEY (user_id, comment_id)
       );
 
       CREATE TABLE IF NOT EXISTS follows (
@@ -122,7 +132,28 @@ export async function ensureSchema(): Promise<void> {
         from_user_id TEXT,
         type TEXT NOT NULL,
         video_id TEXT,
+        comment_id TEXT,
+        text TEXT DEFAULT '',
         read BOOLEAN DEFAULT false,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS comment_id TEXT;
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS text TEXT DEFAULT '';
+
+      CREATE TABLE IF NOT EXISTS push_config (
+        id TEXT PRIMARY KEY,
+        public_key TEXT NOT NULL,
+        private_key TEXT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        user_id TEXT NOT NULL,
+        endpoint TEXT UNIQUE NOT NULL,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
 

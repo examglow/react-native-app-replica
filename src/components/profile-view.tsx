@@ -528,64 +528,64 @@ export function ProfileView({
 
   return (
     <Screen nav={self}>
-      {/* Small breathing space at top so banner sits cleanly below status bar */}
-      <div style={{ paddingTop: "calc(1.25rem + env(safe-area-inset-top, 0px))" }}>
-        {/* Cover + avatar */}
-        <div className="relative">
-          {displayCover ? (
-            <img src={displayCover} alt="" fetchPriority="high" className="h-40 w-full object-cover" />
+      {/* Cover + avatar flush to the top edge */}
+      <div className="relative">
+        {displayCover ? (
+          <img src={displayCover} alt="" fetchPriority="high" className="h-44 w-full object-cover" />
+        ) : (
+          <div className="h-44 w-full bg-zinc-900" />
+        )}
+
+        {/* Top bar over banner: Settings (left) + Pencil edit (right) on own profile */}
+        <div
+          className="absolute inset-x-0 top-0 flex items-center justify-between px-3"
+          style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top, 0px))" }}
+        >
+          {isActualSelf ? (
+            <Link
+              to="/settings"
+              aria-label="Settings and privacy"
+              className="flex size-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
+            >
+              <Settings className="size-5" />
+            </Link>
           ) : (
-            <div className="h-40 w-full bg-zinc-900" />
+            <BackButton className="bg-black/45 text-white backdrop-blur-sm" />
           )}
 
-          {/* Top bar over banner: Settings (left) + Pencil edit (right) on own profile */}
-          <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-3">
-            {isActualSelf ? (
-              <Link
-                to="/settings"
-                aria-label="Settings and privacy"
-                className="flex size-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
-              >
-                <Settings className="size-5" />
-              </Link>
-            ) : (
-              <BackButton className="bg-black/45 text-white backdrop-blur-sm" />
-            )}
+          {isActualSelf ? (
+            <button
+              type="button"
+              aria-label="Edit profile"
+              onClick={openEdit}
+              className="flex size-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
+            >
+              <Pencil className="size-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="Share profile"
+              onClick={copyProfileLink}
+              className="flex size-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
+            >
+              <Share2 className="size-4" />
+            </button>
+          )}
+        </div>
 
-            {isActualSelf ? (
-              <button
-                type="button"
-                aria-label="Edit profile"
-                onClick={openEdit}
-                className="flex size-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
-              >
-                <Pencil className="size-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                aria-label="Share profile"
-                onClick={copyProfileLink}
-                className="flex size-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
-              >
-                <Share2 className="size-4" />
-              </button>
-            )}
-          </div>
-
-          <div className="absolute right-4 -bottom-10">
-            {displayAvatar ? (
-              <img
-                src={displayAvatar}
-                alt={displayName}
-                className="size-20 rounded-full border-2 border-white object-cover"
-              />
-            ) : (
-              <span className="flex size-20 items-center justify-center rounded-full border-2 border-white bg-zinc-800 text-xl font-semibold text-white">
-                {(displayName || displayHandle || "?").charAt(0).toUpperCase()}
-              </span>
-            )}
-          </div>
+        <div className="absolute right-4 -bottom-10">
+          {displayAvatar ? (
+            <img
+              src={displayAvatar}
+              alt={displayName}
+              className="size-20 rounded-full border-2 border-white object-cover"
+            />
+          ) : (
+            <span className="flex size-20 items-center justify-center rounded-full border-2 border-white bg-zinc-800 text-xl font-semibold text-white">
+              {(displayName || displayHandle || "?").charAt(0).toUpperCase()}
+            </span>
+          )}
         </div>
       </div>
 

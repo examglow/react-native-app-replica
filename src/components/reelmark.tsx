@@ -6,9 +6,9 @@ import { type Person } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-/** Shared top padding matching Discover + 4px down, respecting safe-area once. */
+/** Shared compact top padding so Inbox, Discover, Settings sit cleanly near the top. */
 export const HEADER_TOP_STYLE = {
-  paddingTop: "calc(2.75rem + env(safe-area-inset-top, 0px))",
+  paddingTop: "calc(0.75rem + env(safe-area-inset-top, 0px))",
 } as const;
 
 export function LogoMark({ className }: { className?: string }) {

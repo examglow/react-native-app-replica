@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import { applyPreferences, DEFAULT_PREFERENCES, readPreferences, savePreferences, type AppPreferences } from "./preferences";
+import { subscribeToPush } from "./push";
 
 export type AuthUser = {
   userId: string;
@@ -105,6 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
 
     if (s?.userId) {
+      // Silently register/sync Web Push subscription if notification permission was already granted
+      void subscribeToPush(false);
       // Keep server synced & refresh profile flags
       fetch("/api/users/me", { headers: { "x-user-id": s.userId } })
         .then((r) => (r.ok ? r.json() : null))

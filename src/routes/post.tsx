@@ -1150,6 +1150,9 @@ function PostPage() {
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   const [drafts, setDrafts] = useState<PostDraft[]>([]);
   const [filter, setFilter] = useState<GalleryFilter>("all");
+  const [selectMultiple, setSelectMultiple] = useState(false);
+  const [multiIds, setMultiIds] = useState<string[]>([]);
+  const [recentsOpen, setRecentsOpen] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
@@ -1414,146 +1417,158 @@ function PostPage() {
         ? galleryItems.filter((i) => i.mediaType === "image")
         : galleryItems;
 
-  // Full In-App Gallery Picker (top live preview + bottom 3-column grid)
+  const toggleSelectItem = (item: GalleryItem) => {
+    if (selectMultiple) {
+      setMultiIds((prev) => {
+        const exists = prev.includes(item.id);
+        const next = exists ? prev.filter((x) => x !== item.id) : [...prev, item.id];
+        if (!exists) selectGalleryItem(item);
+        return next;
+      });
+    } else {
+      if (selectedItemId === item.id) {
+        setSelectedItemId(null);
+        setSelectedFile(null);
+        setPreviewUrl("");
+      } else {
+        selectGalleryItem(item);
+      }
+    }
+  };
+
+  const hasSelection = selectMultiple ? multiIds.length > 0 : Boolean(selectedFile);
+
+  const filterLabel =
+    filter === "videos" ? "Videos" : filter === "photos" ? "Photos" : filter === "drafts" ? "Drafts" : "Recents";
+
+  // Full-screen TikTok-style Gallery Sheet
   return (
     <div
-      className="fixed inset-0 mx-auto flex max-w-[430px] flex-col bg-black"
+      className="fixed inset-0 mx-auto flex max-w-[430px] flex-col bg-[#09090b]"
       style={{ height: "100dvh" }}
     >
       {fileInput}
 
-      {/* Header */}
+      {/* Top Header: X | Recents ▾ | + Add */}
       <header
-        className="flex shrink-0 items-center justify-between border-b border-zinc-900 px-4 pb-3"
-        style={{ paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))" }}
+        className="relative flex shrink-0 items-center justify-between px-4 pb-2.5"
+        style={{ paddingTop: "calc(0.65rem + env(safe-area-inset-top, 0px))" }}
       >
         <button
           type="button"
           aria-label="Close"
           onClick={() => void navigate({ to: "/" })}
-          className="text-white"
+          className="flex size-9 items-center justify-center rounded-full text-white"
         >
           <X className="size-6" />
         </button>
-        <span className="text-[16px] font-semibold text-white">New post</span>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setRecentsOpen((v) => !v)}
+            className="flex items-center gap-1 rounded-full bg-zinc-800/90 px-4 py-1.5 text-[14px] font-semibold text-white"
+          >
+            <span>{filterLabel}</span>
+            <ChevronDown className={cn("size-4 transition-transform", recentsOpen && "rotate-180")} />
+          </button>
+          {recentsOpen && (
+            <div className="absolute top-11 left-1/2 z-30 w-44 -translate-x-1/2 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
+              {(
+                [
+                  ["all", "Recents"],
+                  ["videos", "Videos"],
+                  ["photos", "Photos"],
+                  ["drafts", `Drafts (${drafts.length})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => { setFilter(key); setRecentsOpen(false); }}
+                  className={cn(
+                    "flex w-full items-center justify-between px-4 py-3 text-[13px]",
+                    filter === key ? "bg-zinc-900 font-semibold text-white" : "text-zinc-300 hover:bg-zinc-900/60",
+                  )}
+                >
+                  <span>{label}</span>
+                  {filter === key && <Check className="size-3.5 text-red-500" />}
+                </button>
+              ))}
+              {supportsFolderPicker && (
+                <button
+                  type="button"
+                  onClick={() => { setRecentsOpen(false); void handleConnectFolder(); }}
+                  className="flex w-full items-center gap-2 border-t border-zinc-800 px-4 py-3 text-[13px] text-zinc-300 hover:bg-zinc-900/60"
+                >
+                  <FolderOpen className="size-3.5" />
+                  Import folder
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
-          disabled={!selectedFile}
-          onClick={handleNext}
-          className="text-[15px] font-semibold text-red-500 disabled:text-zinc-600"
+          onClick={() => fileRef.current?.click()}
+          className="inline-flex items-center gap-1 rounded-full bg-zinc-800/90 px-3 py-1.5 text-[13px] font-semibold text-white"
         >
-          Next
+          <Plus className="size-4" />
+          Add
         </button>
       </header>
 
-      {/* Top Live Preview (full natural ratio!) */}
-      <div className="relative flex h-[40%] shrink-0 items-center justify-center overflow-hidden bg-zinc-950">
-        {importing ? (
-          <div className="flex flex-col items-center gap-2 text-zinc-400">
-            <Loader2 className="size-6 animate-spin text-white" />
-            <span className="text-[13px]">Loading into gallery…</span>
-          </div>
-        ) : previewUrl && selectedFile ? (
-          selectedFile.type.startsWith("video/") ? (
-            <video
-              key={previewUrl}
-              src={previewUrl}
-              muted
-              autoPlay
-              loop
-              playsInline
-              className="max-h-full max-w-full object-contain"
-            />
-          ) : (
-            <img
-              src={previewUrl}
-              alt="Selected"
-              className="max-h-full max-w-full object-contain"
-            />
-          )
-        ) : (
-          <div className="flex flex-col items-center gap-3 px-8 text-center">
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-zinc-900">
-              <ImageIcon className="size-7 text-zinc-500" />
-            </div>
-            <p className="text-[14px] font-medium text-white">Your gallery is ready</p>
-            <p className="text-[12px] text-zinc-500">
-              Tap + below to add photos or videos from your phone. They stay here for quick posting.
-            </p>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="rounded-full bg-red-600 px-5 py-2 text-[13px] font-semibold text-white"
-            >
-              Add from phone
-            </button>
+      {/* Underline Tab Strip (matches TikTok: All | Videos | Photos | Drafts) */}
+      <div className="flex shrink-0 border-b border-zinc-800/80 px-2">
+        {(
+          [
+            ["all", "All"],
+            ["videos", "Videos"],
+            ["photos", "Photos"],
+            ["drafts", drafts.length > 0 ? `Drafts (${drafts.length})` : "Drafts"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setFilter(key)}
+            className={cn(
+              "relative flex-1 py-2.5 text-center text-[14px] font-semibold transition-colors",
+              filter === key ? "text-white" : "text-zinc-500 hover:text-zinc-300",
+            )}
+          >
+            {label}
+            {filter === key && (
+              <span className="absolute inset-x-4 bottom-0 h-[2.5px] rounded-full bg-white" />
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Full-height 3-column gallery grid */}
+      <div className="min-h-0 flex-1 overflow-y-auto bg-black p-[1px]">
+        {importing && (
+          <div className="flex items-center justify-center gap-2 bg-zinc-900 py-2.5 text-[12px] text-zinc-200">
+            <Loader2 className="size-3.5 animate-spin" />
+            Loading media into gallery…
           </div>
         )}
-      </div>
 
-      {/* Filter Toolbar */}
-      <div className="flex shrink-0 items-center justify-between border-y border-zinc-900 bg-black px-3 py-2">
-        <div className="flex items-center gap-1">
-          {(
-            [
-              ["all", "All"],
-              ["videos", "Videos"],
-              ["photos", "Photos"],
-              ["drafts", drafts.length > 0 ? `Drafts (${drafts.length})` : "Drafts"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFilter(key)}
-              className={cn(
-                "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
-                filter === key ? "bg-zinc-800 text-white" : "text-zinc-500 hover:text-zinc-200",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {supportsFolderPicker && (
-            <button
-              type="button"
-              aria-label="Import folder"
-              onClick={handleConnectFolder}
-              className="flex size-8 items-center justify-center rounded-full bg-zinc-900 text-zinc-300"
-            >
-              <FolderOpen className="size-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            aria-label="Add photos or videos"
-            onClick={() => fileRef.current?.click()}
-            className="flex size-8 items-center justify-center rounded-full bg-zinc-900 text-white"
-          >
-            <Camera className="size-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Bottom 3-column Gallery Grid */}
-      <div
-        className="min-h-0 flex-1 overflow-y-auto bg-black p-0.5"
-        style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
-      >
         {filter === "drafts" ? (
           drafts.length === 0 ? (
-            <p className="py-16 text-center text-[13px] text-zinc-500">No drafts saved yet.</p>
+            <div className="flex h-full flex-col items-center justify-center px-8 text-center">
+              <p className="text-[14px] font-medium text-zinc-300">No drafts yet</p>
+              <p className="mt-1 text-[12px] text-zinc-500">Save any post as a draft to finish it later.</p>
+            </div>
           ) : (
-            <div className="grid grid-cols-3 gap-0.5">
+            <div className="grid grid-cols-3 gap-[2px]">
               {drafts.map((d) => (
                 <button
                   key={d.id}
                   type="button"
                   onClick={() => openDraftItem(d)}
-                  className="relative aspect-square overflow-hidden bg-zinc-950"
+                  className="relative aspect-[3/4] overflow-hidden bg-zinc-950"
                 >
                   {d.coverDataUrl ? (
                     <img src={d.coverDataUrl} alt="" className="size-full object-cover" />
@@ -1562,11 +1577,11 @@ function PostPage() {
                       {d.mediaType === "video" ? "Video" : "Photo"}
                     </span>
                   )}
-                  <span className="absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                  <span className="absolute top-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-white">
                     DRAFT
                   </span>
                   {d.caption && (
-                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 py-0.5 text-[10px] text-white">
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1.5 py-1 text-[10px] text-white">
                       {d.caption}
                     </span>
                   )}
@@ -1575,36 +1590,31 @@ function PostPage() {
             </div>
           )
         ) : (
-          <div className="grid grid-cols-3 gap-0.5">
-            {/* Tile 1: Add more from phone */}
+          <div className="grid grid-cols-3 gap-[2px]">
+            {/* First tile: Add media from device */}
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex aspect-square flex-col items-center justify-center gap-1.5 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+              className="flex aspect-[3/4] flex-col items-center justify-center gap-1.5 bg-zinc-900 text-zinc-200 active:bg-zinc-800"
             >
-              <Plus className="size-7" />
+              <Camera className="size-7 text-zinc-300" />
               <span className="text-[11px] font-medium">Add media</span>
             </button>
 
             {loadingGallery ? (
-              Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="aspect-square animate-pulse bg-zinc-900" />
+              Array.from({ length: 11 }).map((_, i) => (
+                <div key={i} className="aspect-[3/4] animate-pulse bg-zinc-900" />
               ))
             ) : (
               visibleGallery.map((item) => {
-                const isSelected = selectedItemId === item.id;
+                const multiIndex = multiIds.indexOf(item.id);
+                const isSelected = selectMultiple ? multiIndex !== -1 : selectedItemId === item.id;
                 const dur = fmtDuration(item.durationSec);
                 return (
-                  <div
-                    key={item.id}
-                    className={cn(
-                      "group relative aspect-square overflow-hidden bg-zinc-950",
-                      isSelected && "ring-2 ring-inset ring-red-500",
-                    )}
-                  >
+                  <div key={item.id} className="relative aspect-[3/4] overflow-hidden bg-zinc-950">
                     <button
                       type="button"
-                      onClick={() => selectGalleryItem(item)}
+                      onClick={() => toggleSelectItem(item)}
                       className="block size-full"
                     >
                       {item.thumbUrl ? (
@@ -1625,18 +1635,27 @@ function PostPage() {
                           )}
                         </span>
                       )}
-                      {item.mediaType === "video" && (
-                        <span className="pointer-events-none absolute right-1 bottom-1 inline-flex items-center gap-0.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                          <Play className="size-2.5 fill-white" />
-                          {dur || ""}
-                        </span>
-                      )}
-                      {isSelected && (
-                        <span className="pointer-events-none absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-red-600 text-white">
-                          <Check className="size-3" strokeWidth={3} />
+
+                      {/* Top-right circular selection ring (TikTok style) */}
+                      <span
+                        className={cn(
+                          "pointer-events-none absolute top-2 right-2 flex size-6 items-center justify-center rounded-full border-2 text-[11px] font-bold transition-colors",
+                          isSelected
+                            ? "border-red-500 bg-red-500 text-white"
+                            : "border-white/90 bg-black/25 text-transparent",
+                        )}
+                      >
+                        {selectMultiple && multiIndex !== -1 ? multiIndex + 1 : <Check className="size-3.5" strokeWidth={3} />}
+                      </span>
+
+                      {/* Video duration badge */}
+                      {item.mediaType === "video" && dur && (
+                        <span className="pointer-events-none absolute right-2 bottom-1.5 text-[11px] font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                          {dur}
                         </span>
                       )}
                     </button>
+
                     <button
                       type="button"
                       aria-label="Remove from gallery"
@@ -1644,9 +1663,9 @@ function PostPage() {
                         e.stopPropagation();
                         void handleDeleteGalleryItem(item.id);
                       }}
-                      className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-black/70 text-zinc-300 opacity-80 hover:text-red-400"
+                      className="absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-black/60 text-zinc-300 opacity-75 hover:text-red-400"
                     >
-                      <Trash2 className="size-3" />
+                      <X className="size-3" />
                     </button>
                   </div>
                 );
@@ -1654,6 +1673,53 @@ function PostPage() {
             )}
           </div>
         )}
+      </div>
+
+      {/* Bottom Action Bar: Select multiple (left) + Next pill button (right) */}
+      <div
+        className="flex shrink-0 items-center justify-between gap-4 border-t border-zinc-800/80 bg-[#09090b] px-4 pt-3"
+        style={{ paddingBottom: "calc(0.85rem + env(safe-area-inset-bottom, 0px))" }}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setSelectMultiple((v) => {
+              if (v) setMultiIds([]);
+              return !v;
+            });
+          }}
+          className="flex items-center gap-2 text-[14px] font-medium text-white"
+        >
+          <span
+            className={cn(
+              "flex size-5 items-center justify-center rounded-full border-2 transition-colors",
+              selectMultiple ? "border-red-500 bg-red-500 text-white" : "border-zinc-500 text-transparent",
+            )}
+          >
+            <Check className="size-3" strokeWidth={3} />
+          </span>
+          <span>Select multiple</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!hasSelection && galleryItems.length > 0}
+          onClick={handleNext}
+          className={cn(
+            "h-10 min-w-[132px] rounded-lg px-6 text-[14px] font-semibold transition-colors",
+            hasSelection
+              ? "bg-red-600 text-white"
+              : galleryItems.length === 0
+                ? "bg-red-600 text-white"
+                : "bg-zinc-800 text-zinc-500",
+          )}
+        >
+          {galleryItems.length === 0
+            ? "Add media"
+            : selectMultiple && multiIds.length > 0
+              ? `Next (${multiIds.length})`
+              : "Next"}
+        </button>
       </div>
     </div>
   );

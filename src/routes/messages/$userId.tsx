@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Send } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Image as ImageIcon, Send, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -68,8 +68,7 @@ function ChatPage() {
   useEffect(() => {
     if (!auth.user) return;
     loadChat(true);
-    // Keep messages updated in near-real-time
-    const timer = setInterval(() => loadChat(false), 5000);
+    const timer = setInterval(() => loadChat(false), 4000);
     return () => clearInterval(timer);
   }, [peerParam, auth.user?.userId]);
 
@@ -102,102 +101,187 @@ function ChatPage() {
 
   return (
     <div
-      className="fixed inset-0 mx-auto flex max-w-[430px] flex-col bg-black"
+      className="fixed inset-0 mx-auto flex max-w-[430px] flex-col bg-[#08080b]"
       style={{ height: "100dvh" }}
     >
-      {/* Header */}
+      {/* Floating frosted header (inspired by modern IG DM) */}
       <header
-        className="flex shrink-0 items-center gap-3 border-b border-zinc-800 bg-black/95 px-3 pb-3 backdrop-blur-sm"
-        style={{ paddingTop: "calc(2rem + env(safe-area-inset-top, 0px))" }}
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-3.5"
+        style={{ paddingTop: "calc(0.65rem + env(safe-area-inset-top, 0px))" }}
       >
         <button
           type="button"
           aria-label="Back"
           onClick={() => void navigate({ to: "/notifications" })}
-          className="flex size-9 items-center justify-center rounded-full text-white hover:bg-zinc-900"
+          className="pointer-events-auto flex size-10 items-center justify-center rounded-full border border-white/10 bg-zinc-900/70 text-white backdrop-blur-xl"
         >
-          <ArrowLeft className="size-5" />
+          <ChevronLeft className="size-6" />
         </button>
+
+        {/* Centered avatar overlapping rounded profile pill */}
         <Link
           to="/profile/$handle"
           params={{ handle: handle || peerParam }}
-          className="flex min-w-0 flex-1 items-center gap-2.5"
+          className="pointer-events-auto flex flex-col items-center"
         >
           {peer?.avatar ? (
-            <img src={peer.avatar} alt="" className="size-9 rounded-full object-cover" />
+            <img
+              src={peer.avatar}
+              alt=""
+              className="z-10 size-11 rounded-full border-2 border-black object-cover shadow-lg"
+            />
           ) : (
-            <span className="flex size-9 items-center justify-center rounded-full bg-zinc-800 text-xs font-semibold text-white">
+            <span className="z-10 flex size-11 items-center justify-center rounded-full border-2 border-black bg-zinc-800 text-sm font-semibold text-white shadow-lg">
               {displayName.charAt(0).toUpperCase()}
             </span>
           )}
-          <div className="min-w-0">
-            <p className="truncate text-[15px] font-semibold text-white leading-tight">
-              {displayName}
-            </p>
-            {handle && <p className="truncate text-[11px] text-zinc-500">@{handle}</p>}
+          <div className="-mt-2.5 flex flex-col items-center rounded-full border border-white/10 bg-zinc-900/80 px-4 pt-2.5 pb-1.5 backdrop-blur-xl">
+            <span className="flex items-center gap-1 text-[13px] font-bold leading-none text-white">
+              <span className="max-w-[150px] truncate">{handle ? `${handle}` : displayName}</span>
+              <ChevronRight className="size-3.5 text-zinc-400" />
+            </span>
+            {displayName && handle && displayName.toLowerCase() !== handle.toLowerCase() && (
+              <span className="mt-0.5 text-[10px] leading-none text-zinc-400">{displayName}</span>
+            )}
           </div>
+        </Link>
+
+        <Link
+          to="/profile/$handle"
+          params={{ handle: handle || peerParam }}
+          aria-label="View profile"
+          className="pointer-events-auto flex size-10 items-center justify-center rounded-full border border-white/10 bg-zinc-900/70 text-white backdrop-blur-xl"
+        >
+          <UserRound className="size-5" />
         </Link>
       </header>
 
-      {/* Messages */}
+      {/* Messages area */}
       <div
         ref={listRef}
-        className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-4"
+        className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4"
+        style={{ paddingTop: "calc(6.4rem + env(safe-area-inset-top, 0px))" }}
       >
         {loading ? (
-          <p className="py-12 text-center text-[13px] text-zinc-500">Loading conversation…</p>
+          <p className="py-16 text-center text-[13px] text-zinc-500">Loading messages…</p>
         ) : messages.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-[14px] text-zinc-400">No messages yet.</p>
-            <p className="mt-1 text-[12px] text-zinc-600">Say hi to {displayName}!</p>
+          <div className="flex flex-col items-center py-20 text-center">
+            {peer?.avatar ? (
+              <img src={peer.avatar} alt="" className="mb-3 size-16 rounded-full object-cover" />
+            ) : (
+              <span className="mb-3 flex size-16 items-center justify-center rounded-full bg-zinc-800 text-xl font-semibold text-white">
+                {displayName.charAt(0).toUpperCase()}
+              </span>
+            )}
+            <p className="text-[16px] font-semibold text-white">{displayName}</p>
+            {handle && <p className="text-[12px] text-zinc-500">@{handle}</p>}
+            <p className="mt-4 text-[13px] text-zinc-400">Say hi to start the conversation.</p>
           </div>
         ) : (
-          messages.map((m) => {
-            const mine = m.sender_id === auth.user?.userId;
-            return (
-              <div
-                key={m.id}
-                className={cn("flex flex-col", mine ? "items-end" : "items-start")}
-              >
+          <div className="space-y-1">
+            {messages.map((m, i) => {
+              const mine = m.sender_id === auth.user?.userId;
+              const prev = messages[i - 1];
+              const next = messages[i + 1];
+              const samePrev = prev?.sender_id === m.sender_id;
+              const sameNext = next?.sender_id === m.sender_id;
+              const showTime =
+                !next ||
+                !sameNext ||
+                new Date(next.created_at).getTime() - new Date(m.created_at).getTime() > 5 * 60_000;
+
+              return (
                 <div
+                  key={m.id}
                   className={cn(
-                    "max-w-[78%] break-words rounded-2xl px-3.5 py-2 text-[14px] leading-snug",
-                    mine
-                      ? "rounded-br-sm bg-red-600 text-white"
-                      : "rounded-bl-sm bg-zinc-800 text-zinc-100",
+                    "flex flex-col",
+                    mine ? "items-end" : "items-start",
+                    !samePrev && i > 0 && "pt-2.5",
                   )}
                 >
-                  {m.text}
+                  <div className={cn("flex max-w-[82%] items-end gap-2", mine && "flex-row-reverse")}>
+                    {!mine && (
+                      <div className="w-6 shrink-0">
+                        {!sameNext &&
+                          (peer?.avatar ? (
+                            <img src={peer.avatar} alt="" className="size-6 rounded-full object-cover" />
+                          ) : (
+                            <span className="flex size-6 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-semibold text-white">
+                              {displayName.charAt(0).toUpperCase()}
+                            </span>
+                          ))}
+                      </div>
+                    )}
+                    <div
+                      className={cn(
+                        "break-words px-3.5 py-2.5 text-[14.5px] leading-[1.35]",
+                        mine
+                          ? "bg-gradient-to-br from-[#9333ea] via-[#7c3aed] to-[#4f46e5] text-white"
+                          : "bg-[#222227] text-zinc-100",
+                        mine
+                          ? cn(
+                              "rounded-[22px]",
+                              samePrev && "rounded-tr-[6px]",
+                              sameNext && "rounded-br-[6px]",
+                            )
+                          : cn(
+                              "rounded-[22px]",
+                              samePrev && "rounded-tl-[6px]",
+                              sameNext && "rounded-bl-[6px]",
+                            ),
+                      )}
+                    >
+                      {m.text}
+                    </div>
+                  </div>
+                  {showTime && (
+                    <span className={cn("mt-1 text-[10px] text-zinc-600", !mine && "pl-8")}>
+                      {fmtTime(m.created_at)}
+                    </span>
+                  )}
                 </div>
-                <span className="mt-0.5 px-1 text-[10px] text-zinc-600">
-                  {fmtTime(m.created_at)}
-                </span>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
 
-      {/* Input */}
+      {/* Bottom floating pill input bar */}
       <form
         onSubmit={send}
-        className="flex shrink-0 items-center gap-2 border-t border-zinc-800 bg-black px-3 pt-2.5"
-        style={{ paddingBottom: "calc(0.85rem + env(safe-area-inset-bottom, 0px))" }}
+        className="shrink-0 bg-[#08080b] px-3 pt-2"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
       >
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Message…"
-          className="min-w-0 flex-1 rounded-full bg-zinc-900 px-4 py-2.5 text-[14px] text-white outline-none placeholder:text-zinc-500 focus:ring-1 focus:ring-zinc-700"
-        />
-        <button
-          type="submit"
-          disabled={!text.trim() || sending}
-          aria-label="Send message"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-600 text-white disabled:bg-zinc-800 disabled:text-zinc-500"
-        >
-          <Send className="size-4" />
-        </button>
+        <div className="flex items-center gap-2 rounded-full bg-[#1a1a1f] p-1.5 pl-1.5 pr-2">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7c3aed] to-[#4f46e5] text-white">
+            <Camera className="size-4" />
+          </span>
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Message…"
+            className="min-w-0 flex-1 bg-transparent px-1.5 text-[15px] text-white outline-none placeholder:text-zinc-500"
+          />
+          {text.trim() ? (
+            <button
+              type="submit"
+              disabled={sending}
+              aria-label="Send message"
+              className="flex h-9 shrink-0 items-center justify-center gap-1 rounded-full bg-[#6d28d9] px-3.5 text-[13px] font-semibold text-white transition-opacity disabled:opacity-50"
+            >
+              <Send className="size-3.5" />
+              <span>Send</span>
+            </button>
+          ) : (
+            <Link
+              to="/post"
+              aria-label="Open gallery"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:text-white"
+            >
+              <ImageIcon className="size-5" />
+            </Link>
+          )}
+        </div>
       </form>
     </div>
   );

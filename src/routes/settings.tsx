@@ -37,6 +37,7 @@ import { HEADER_TOP_STYLE } from "@/components/reelmark";
 import { api } from "@/lib/api";
 import { useAuth, type AuthUser } from "@/lib/auth";
 import { readPreferences, savePreferences, type AppPreferences } from "@/lib/preferences";
+import { isPushSupported, subscribeToPush, unsubscribeFromPush } from "@/lib/push";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/settings")({
@@ -433,16 +434,46 @@ function ActivitySubPage({ onBack }: { onBack: () => void }) {
 // ── Notifications Preferences SubPage ────────────────────────────────────────
 function NotificationsSubPage({ onBack }: { onBack: () => void }) {
   const { prefs, update } = useAppPrefs();
+  const [pushOn, setPushOn] = useState(
+    () => isPushSupported() && Notification.permission === "granted",
+  );
+
+  const togglePush = async () => {
+    if (!isPushSupported()) {
+      toast.error("Push notifications are not supported in this browser");
+      return;
+    }
+    if (pushOn) {
+      await unsubscribeFromPush();
+      setPushOn(false);
+    } else {
+      const res = await subscribeToPush(true);
+      setPushOn(res.ok);
+      if (res.permission === "denied") {
+        toast.error("Notifications are blocked in your browser/device settings");
+      }
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 mx-auto max-w-[430px] overflow-y-auto bg-black">
       <SubPageHeader title="Notifications" onBack={onBack} />
       <div className="divide-y divide-zinc-900 px-4">
         <div className="flex items-center justify-between py-4">
-          <div><p className="text-[15px] text-white">Likes</p><p className="text-[12px] text-zinc-500">When someone likes your post</p></div>
+          <div className="pr-3">
+            <p className="text-[15px] font-medium text-white">Push notifications</p>
+            <p className="text-[12px] text-zinc-500">
+              Receive alerts for likes, comments, replies, follows &amp; messages even when Tiko is closed
+            </p>
+          </div>
+          <Toggle on={pushOn} onToggle={togglePush} />
+        </div>
+        <div className="flex items-center justify-between py-4">
+          <div><p className="text-[15px] text-white">Likes</p><p className="text-[12px] text-zinc-500">When someone likes your post or comment</p></div>
           <Toggle on={prefs.notifLikes} onToggle={() => update({ notifLikes: !prefs.notifLikes })} />
         </div>
         <div className="flex items-center justify-between py-4">
-          <div><p className="text-[15px] text-white">Comments</p><p className="text-[12px] text-zinc-500">When someone comments on your post</p></div>
+          <div><p className="text-[15px] text-white">Comments &amp; replies</p><p className="text-[12px] text-zinc-500">When someone comments or replies to you</p></div>
           <Toggle on={prefs.notifComments} onToggle={() => update({ notifComments: !prefs.notifComments })} />
         </div>
         <div className="flex items-center justify-between py-4">
@@ -450,7 +481,7 @@ function NotificationsSubPage({ onBack }: { onBack: () => void }) {
           <Toggle on={prefs.notifFollows} onToggle={() => update({ notifFollows: !prefs.notifFollows })} />
         </div>
         <div className="flex items-center justify-between py-4">
-          <div><p className="text-[15px] text-white">Direct messages</p><p className="text-[12px] text-zinc-500">Unread badges for incoming chats</p></div>
+          <div><p className="text-[15px] text-white">Direct messages</p><p className="text-[12px] text-zinc-500">Unread badges &amp; alerts for incoming chats</p></div>
           <Toggle on={prefs.notifMessages} onToggle={() => update({ notifMessages: !prefs.notifMessages })} />
         </div>
       </div>

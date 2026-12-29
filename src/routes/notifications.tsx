@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MessageCircle, Trash2 } from "lucide-react";
+import { Bell, MessageCircle, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { PageHeader, Screen } from "@/components/reelmark";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { isPushSupported, subscribeToPush } from "@/lib/push";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,8 @@ type Notice = {
   from_avatar: string;
   from_user_id: string;
   video_id?: string;
+  comment_id?: string;
+  text?: string;
   read: boolean;
   created_at: string;
 };
@@ -51,6 +54,8 @@ function typeText(type: string) {
   if (type === "follow") return "started following you";
   if (type === "like") return "liked your video";
   if (type === "comment") return "commented on your video";
+  if (type === "reply") return "replied to your comment";
+  if (type === "comment_like") return "liked your comment";
   return "interacted with your content";
 }
 
@@ -61,6 +66,18 @@ function InboxPage() {
   const [threads, setThreads] = useState<Thread[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pushPerm, setPushPerm] = useState<NotificationPermission | "unsupported">("granted");
+
+  useEffect(() => {
+    if (isPushSupported()) {
+      setPushPerm(Notification.permission);
+    }
+  }, []);
+
+  const enablePush = async () => {
+    const res = await subscribeToPush(true);
+    setPushPerm(res.permission);
+  };
 
   useEffect(() => {
     if (!auth.user) {
@@ -113,6 +130,24 @@ function InboxPage() {
           </button>
         )}
       </PageHeader>
+
+      {pushPerm === "default" && (
+        <div className="mx-5 mb-3 flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Bell className="size-4 shrink-0 text-red-500" />
+            <p className="truncate text-[12px] text-zinc-200">
+              Get alerts for comments, likes &amp; messages
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={enablePush}
+            className="shrink-0 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-black"
+          >
+            Enable
+          </button>
+        </div>
+      )}
 
       {/* Tabs: Messages | Activity */}
       <div className="flex border-b border-zinc-800 px-5">
@@ -251,7 +286,12 @@ function InboxPage() {
                       {notice.from_name || notice.from_handle || "Someone"}
                     </b>{" "}
                     <span className="text-zinc-300">{typeText(notice.type)}</span>
-                    <span className="mt-0.5 block text-[12px] text-zinc-500">
+                    {notice.text ? (
+                      <span className="mt-0.5 block truncate text-[12px] text-zinc-400">
+                        "{notice.text}"
+                      </span>
+                    ) : null}
+                    <span className="mt-0.5 block text-[11px] text-zinc-500">
                       {timeAgo(notice.created_at)}
                     </span>
                   </span>
