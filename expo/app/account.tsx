@@ -26,6 +26,7 @@ type MeStats = {
   following_count?: number;
   videos_count?: number;
   total_likes?: number;
+  total_views?: number;
 };
 
 export default function AccountScreen() {
@@ -159,6 +160,10 @@ export default function AccountScreen() {
             <View style={styles.statBox}>
               <Text style={styles.statNum}>{stats.total_likes ?? 0}</Text>
               <Text style={styles.statLabel}>Likes</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statNum}>{stats.total_views ?? 0}</Text>
+              <Text style={styles.statLabel}>Views</Text>
             </View>
           </View>
         </View>

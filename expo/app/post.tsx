@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { Image as ExpoImage } from "expo-image";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { router } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -7,7 +8,6 @@ import {
   ActivityIndicator,
   Dimensions,
   FlatList,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -167,7 +167,7 @@ export default function PostScreen() {
             {isVideo ? (
               <PreviewVideo uri={resolvedUri} />
             ) : (
-              <Image source={{ uri: resolvedUri }} style={styles.previewMedia} resizeMode="contain" />
+              <ExpoImage source={{ uri: resolvedUri }} style={styles.previewMedia} contentFit="contain" />
             )}
           </View>
 
@@ -300,7 +300,7 @@ export default function PostScreen() {
             const selected = idx !== -1;
             return (
               <Pressable style={styles.cell} onPress={() => toggleAsset(item)}>
-                <Image source={{ uri: item.uri }} style={styles.cellImg} resizeMode="cover" />
+                <ExpoImage source={{ uri: item.uri }} style={styles.cellImg} contentFit="cover" />
                 {item.mediaType === MediaLibrary.MediaType.video ? (
                   <Text style={styles.durationText}>{formatDuration(item.duration)}</Text>
                 ) : null}
