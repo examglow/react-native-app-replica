@@ -1436,7 +1436,7 @@ function VideoCard({
   );
 }
 
-// ── Floating upload progress card shown on Home until 100% published ─────────
+// ── Compact small upload progress card anchored at the top-right ─────────────
 function UploadProgressBanner({
   jobs,
   onRetry,
@@ -1447,10 +1447,14 @@ function UploadProgressBanner({
   onDismiss: (id: string) => void;
 }) {
   if (jobs.length === 0) return null;
+  const maxWidthContainer = "min(100vw, 430px)";
   return (
     <div
-      className="fixed left-1/2 z-40 w-full max-w-[406px] -translate-x-1/2 space-y-2 px-2"
-      style={{ top: "calc(3.4rem + env(safe-area-inset-top, 0px))" }}
+      className="fixed z-40 flex flex-col items-end gap-2"
+      style={{
+        top: "calc(3.25rem + env(safe-area-inset-top, 0px))",
+        right: `calc(50% - (${maxWidthContainer} / 2) + 12px)`,
+      }}
     >
       {jobs.map((job) => {
         const thumb = job.input.coverPreviewUrl || job.input.previewUrl;
@@ -1458,71 +1462,50 @@ function UploadProgressBanner({
         return (
           <div
             key={job.id}
-            className="flex items-center gap-3 overflow-hidden rounded-2xl border border-white/15 bg-zinc-950/90 p-2.5 shadow-2xl backdrop-blur-xl"
+            className="flex flex-col items-center overflow-hidden rounded-xl border border-white/15 bg-zinc-950/90 p-1.5 shadow-2xl backdrop-blur-xl"
+            style={{ width: 68 }}
           >
-            <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-black">
+            <div className="relative h-16 w-full overflow-hidden rounded-lg bg-black">
               {thumb && (isImg || job.input.coverPreviewUrl) ? (
-                <img src={thumb} alt="" className="size-full object-contain" />
+                <img src={thumb} alt="" className="size-full object-cover opacity-80" />
               ) : (
-                <video src={job.input.previewUrl} muted playsInline className="size-full object-contain" />
+                <video src={job.input.previewUrl} muted playsInline className="size-full object-cover opacity-80" />
               )}
-              {job.status !== "done" && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/45">
-                  <span className="text-[10px] font-bold text-white">{job.progress}%</span>
-                </div>
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold text-white">
-                {cleanPostText(job.input.title) || (isImg ? "New photo" : "New video")}
-              </p>
-              <p
-                className={cn(
-                  "text-[11px]",
-                  job.status === "error"
-                    ? "text-red-400"
-                    : job.status === "done"
-                      ? "text-green-400"
-                      : "text-zinc-400",
+              <div className="absolute inset-0 flex items-center justify-center bg-black/45">
+                {job.status === "error" ? (
+                  <button
+                    type="button"
+                    onClick={() => onRetry(job.id)}
+                    className="rounded-full bg-red-600 px-2 py-0.5 text-[9px] font-bold text-white"
+                  >
+                    Retry
+                  </button>
+                ) : job.status === "done" ? (
+                  <span className="text-[10px] font-bold text-green-400">100%</span>
+                ) : (
+                  <span className="text-[12px] font-bold text-white">{job.progress}%</span>
                 )}
-              >
-                {job.status === "uploading" && `Uploading… ${job.progress}%`}
-                {job.status === "processing" && "Processing media…"}
-                {job.status === "publishing" && "Publishing post…"}
-                {job.status === "done" && "Posted!"}
-                {job.status === "error" && (job.error || "Upload failed")}
-              </p>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className={cn(
-                    "h-full rounded-full transition-all duration-200",
-                    job.status === "done" ? "bg-green-500" : "bg-red-500",
-                  )}
-                  style={{ width: `${job.progress}%` }}
-                />
               </div>
-            </div>
-
-            {job.status === "error" && (
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onRetry(job.id)}
-                  className="rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-                >
-                  Retry
-                </button>
+              {job.status === "error" && (
                 <button
                   type="button"
                   aria-label="Dismiss"
                   onClick={() => onDismiss(job.id)}
-                  className="p-1 text-zinc-400"
+                  className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full bg-black/75 text-zinc-300"
                 >
-                  <X className="size-4" />
+                  <X className="size-2.5" />
                 </button>
-              </div>
-            )}
+              )}
+            </div>
+            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-zinc-800">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all duration-200",
+                  job.status === "done" ? "bg-green-500" : "bg-red-500",
+                )}
+                style={{ width: `${job.progress}%` }}
+              />
+            </div>
           </div>
         );
       })}

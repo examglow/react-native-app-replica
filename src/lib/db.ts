@@ -1,26 +1,113 @@
-import { Pool } from "pg";
+import { Pool, type QueryResult, type QueryResultRow } from "pg";
 
 let pool: Pool | null = null;
 let schemaPromise: Promise<void> | null = null;
 
+function isTransientDbError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: string; message?: string };
+  const code = String(e.code || "");
+  const msg = String(e.message || "").toLowerCase();
+  return (
+    code === "ENOTFOUND" ||
+    code === "EAI_AGAIN" ||
+    code === "ECONNRESET" ||
+    code === "ECONNREFUSED" ||
+    code === "ETIMEDOUT" ||
+    code === "EPIPE" ||
+    code === "57P01" ||
+    code === "57P02" ||
+    code === "57P03" ||
+    code === "08006" ||
+    code === "08003" ||
+    code === "08000" ||
+    msg.includes("connection terminated") ||
+    msg.includes("getaddrinfo") ||
+    msg.includes("server closed the connection") ||
+    msg.includes("timeout expired") ||
+    msg.includes("client has encountered a connection error")
+  );
+}
+
+function createPool(): Pool {
+  const connStr = process.env["DATABASE_URL"] || "";
+  const isLocal =
+    connStr.includes("localhost") || connStr.includes("127.0.0.1");
+  const isProd = process.env["NODE_ENV"] === "production" || (!isLocal && Boolean(connStr));
+
+  const p = new Pool({
+    connectionString: connStr,
+    ssl: isProd && !isLocal ? { rejectUnauthorized: false } : false,
+    max: 6,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 15_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+    statement_timeout: 60_000,
+  });
+
+  // Prevent unhandled pool errors on dropped idle connections from crashing the server
+  p.on("error", (err) => {
+    console.warn("Postgres idle pool error (will reconnect):", err.message);
+  });
+
+  return p;
+}
+
 export function getDb(): Pool {
   if (!pool) {
-    pool = new Pool({
-      connectionString: process.env["DATABASE_URL"],
-      ssl: process.env["NODE_ENV"] === "production" ? { rejectUnauthorized: false } : false,
-      max: 10,
-      statement_timeout: 120_000,
-    });
+    pool = createPool();
   }
   return pool;
+}
+
+export async function resetDbPool(): Promise<void> {
+  if (!pool) return;
+  const old = pool;
+  pool = null;
+  try {
+    await old.end();
+  } catch {
+    // ignore
+  }
+}
+
+/** Run a query with automatic retry + reconnect on transient Render Postgres / DNS blips. */
+export async function queryWithRetry<T extends QueryResultRow = QueryResultRow>(
+  text: string,
+  params?: unknown[],
+  retries = 3,
+): Promise<QueryResult<T>> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const db = getDb();
+      return await db.query<T>(text, params);
+    } catch (err) {
+      lastErr = err;
+      if (!isTransientDbError(err) || attempt === retries) {
+        throw err;
+      }
+      const delayMs = 350 * (attempt + 1);
+      console.warn(
+        `Transient DB error (attempt ${attempt + 1}/${retries + 1}): ${(err as Error)?.message}. Retrying in ${delayMs}ms…`,
+      );
+      if (
+        String((err as Error)?.message || "").toLowerCase().includes("terminated") ||
+        String((err as { code?: string })?.code || "") === "ENOTFOUND"
+      ) {
+        await resetDbPool();
+      }
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  throw lastErr;
 }
 
 export async function ensureSchema(): Promise<void> {
   if (schemaPromise) return schemaPromise;
   schemaPromise = (async () => {
-    const db = getDb();
-
-    await db.query(`
+    await queryWithRetry(`
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL DEFAULT '',
@@ -162,8 +249,21 @@ export async function ensureSchema(): Promise<void> {
         owner_id TEXT DEFAULT '',
         mime_type TEXT NOT NULL,
         size INTEGER NOT NULL,
-        data BYTEA NOT NULL,
+        chunk_size INTEGER DEFAULT 0,
+        chunk_count INTEGER DEFAULT 0,
+        data BYTEA,
         created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      ALTER TABLE media_files ADD COLUMN IF NOT EXISTS chunk_size INTEGER DEFAULT 0;
+      ALTER TABLE media_files ADD COLUMN IF NOT EXISTS chunk_count INTEGER DEFAULT 0;
+      ALTER TABLE media_files ALTER COLUMN data DROP NOT NULL;
+
+      CREATE TABLE IF NOT EXISTS media_chunks (
+        media_id TEXT NOT NULL,
+        chunk_index INTEGER NOT NULL,
+        data BYTEA NOT NULL,
+        PRIMARY KEY (media_id, chunk_index)
       );
 
       CREATE TABLE IF NOT EXISTS messages (
@@ -199,7 +299,7 @@ export async function ensureSchema(): Promise<void> {
     `);
 
     // Remove legacy fake seed videos posted by 'system'
-    await db.query(`
+    await queryWithRetry(`
       DELETE FROM video_likes WHERE video_id IN (SELECT id FROM videos WHERE creator_id = 'system');
       DELETE FROM video_saves WHERE video_id IN (SELECT id FROM videos WHERE creator_id = 'system');
       DELETE FROM video_views WHERE video_id IN (SELECT id FROM videos WHERE creator_id = 'system');

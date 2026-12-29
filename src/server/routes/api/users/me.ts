@@ -13,6 +13,10 @@ export default defineEventHandler(async (event) => {
 
   if (event.method === "DELETE") {
     // Permanently delete account and all related data
+    await db.query(
+      `DELETE FROM media_chunks WHERE media_id IN (SELECT id FROM media_files WHERE owner_id = $1)`,
+      [userId],
+    );
     await db.query(`DELETE FROM media_files WHERE owner_id = $1`, [userId]);
     await db.query(
       `DELETE FROM video_likes WHERE user_id = $1 OR video_id IN (SELECT id FROM videos WHERE creator_id = $1)`,

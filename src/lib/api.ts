@@ -145,14 +145,14 @@ export const api = {
     return data;
   },
 
-  uploadMediaWithProgress: (
+  uploadMediaWithProgress: async (
     file: File | Blob,
     filename: string | undefined,
     onProgress: (percent: number) => void,
   ): Promise<{ url: string; id: string; mimeType: string }> => {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      const mime = (
+    const CHUNK_SIZE = 1024 * 1024; // 1 MB safe chunks — never crashes Render Postgres
+    const mime =
+      (
         file.type ||
         (filename?.endsWith(".jpg") || filename?.endsWith(".jpeg")
           ? "image/jpeg"
@@ -165,43 +165,107 @@ export const api = {
         .split(";")[0]
         ?.trim() || "application/octet-stream";
 
-      xhr.open("POST", "/api/media/upload");
-      xhr.setRequestHeader("x-user-id", getUserId());
-      xhr.setRequestHeader("x-file-type", mime);
-      xhr.setRequestHeader("Content-Type", mime);
+    const mediaId = `m_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const totalSize = file.size;
+    const chunkCount = Math.max(1, Math.ceil(totalSize / CHUNK_SIZE));
+    const userId = getUserId();
 
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable && e.total > 0) {
-          onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
-        }
-      };
+    const uploadSingleChunk = (chunkBlob: Blob, index: number): Promise<void> =>
+      new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/media/chunk");
+        xhr.setRequestHeader("x-user-id", userId);
+        xhr.setRequestHeader("x-media-id", mediaId);
+        xhr.setRequestHeader("x-chunk-index", String(index));
+        xhr.setRequestHeader("x-file-type", mime);
+        xhr.setRequestHeader("Content-Type", "application/octet-stream");
+        xhr.timeout = 60_000;
 
-      xhr.onload = () => {
-        let data: { url?: string; id?: string; mimeType?: string; error?: string } = {};
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && totalSize > 0) {
+            const loadedTotal = index * CHUNK_SIZE + e.loaded;
+            onProgress(Math.min(99, Math.round((loadedTotal / totalSize) * 100)));
+          }
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+          } else {
+            let errMsg = `Upload failed (${xhr.status})`;
+            try {
+              const j = JSON.parse(xhr.responseText || "{}");
+              if (j?.error) errMsg = j.error;
+            } catch {
+              // ignore
+            }
+            reject(new Error(errMsg));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Network error during upload"));
+        xhr.ontimeout = () => reject(new Error("Chunk upload timed out"));
+        xhr.send(chunkBlob);
+      });
+
+    for (let i = 0; i < chunkCount; i++) {
+      const start = i * CHUNK_SIZE;
+      const end = Math.min(start + CHUNK_SIZE, totalSize);
+      const chunkBlob = file.slice(start, end);
+
+      let lastErr: unknown;
+      let ok = false;
+      for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          data = JSON.parse(xhr.responseText || "{}");
-        } catch {
-          // ignore
+          await uploadSingleChunk(chunkBlob, i);
+          ok = true;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (attempt < 2) {
+            await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+          }
         }
-        if (xhr.status >= 200 && xhr.status < 300 && data?.url) {
+      }
+      if (!ok) {
+        throw lastErr instanceof Error ? lastErr : new Error("Upload failed");
+      }
+      onProgress(Math.min(99, Math.round(((i + 1) / chunkCount) * 100)));
+    }
+
+    // Finalize metadata row with retry
+    let completeData: { url?: string; id?: string; mimeType?: string; error?: string } = {};
+    let lastCompleteErr: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch("/api/media/complete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-user-id": userId },
+          body: JSON.stringify({
+            mediaId,
+            mimeType: mime,
+            chunkSize: CHUNK_SIZE,
+            chunkCount,
+            totalSize,
+          }),
+        });
+        completeData = await res.json().catch(() => ({}));
+        if (res.ok && completeData?.url) {
           onProgress(100);
-          resolve({
-            url: data.url,
-            id: data.id || "",
-            mimeType: data.mimeType || mime,
-          });
-        } else {
-          reject(new Error(data?.error || `Upload failed (${xhr.status})`));
+          return {
+            url: completeData.url,
+            id: completeData.id || mediaId,
+            mimeType: completeData.mimeType || mime,
+          };
         }
-      };
-
-      xhr.onerror = () => reject(new Error("Network error during upload"));
-      xhr.ontimeout = () => reject(new Error("Upload timed out — try a smaller video"));
-      xhr.timeout = 2 * 60 * 1000;
-
-      // Send raw binary directly — avoids multipart buffering & parsing stalls
-      xhr.send(file);
-    });
+        lastCompleteErr = new Error(completeData?.error || `Finalize failed (${res.status})`);
+      } catch (err) {
+        lastCompleteErr = err;
+      }
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      }
+    }
+    throw lastCompleteErr instanceof Error ? lastCompleteErr : new Error("Could not finish upload");
   },
 
   createVideo: async (data: CreateVideoPayload) => {

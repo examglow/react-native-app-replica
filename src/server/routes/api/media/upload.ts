@@ -1,7 +1,8 @@
 import { defineEventHandler, getHeader } from "h3";
-import { ensureSchema, getDb } from "../../../../lib/db";
+import { ensureSchema, queryWithRetry } from "../../../../lib/db";
 
 const MAX_BYTES = 50 * 1024 * 1024; // 50 MB
+const CHUNK_SIZE = 1024 * 1024; // 1 MB safe chunk size
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -11,8 +12,7 @@ function json(data: unknown, status = 200): Response {
 }
 
 function normalizeMime(raw: string | undefined): string {
-  const clean = (raw || "").split(";")[0]?.trim().toLowerCase() ?? "";
-  return clean;
+  return (raw || "").split(";")[0]?.trim().toLowerCase() ?? "";
 }
 
 function isAllowedMime(mime: string): boolean {
@@ -52,7 +52,6 @@ export default defineEventHandler(async (event) => {
     }
 
     if (!mimeType || mimeType === "application/octet-stream") {
-      // Sniff basic magic bytes for common video/image formats if browser omitted MIME
       if (buffer.length >= 12 && buffer.subarray(4, 8).toString("ascii") === "ftyp") {
         mimeType = "video/mp4";
       } else if (buffer.length >= 4 && buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) {
@@ -73,10 +72,22 @@ export default defineEventHandler(async (event) => {
     }
 
     const id = `m_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    const db = getDb();
-    await db.query(
-      `INSERT INTO media_files(id, owner_id, mime_type, size, data) VALUES($1, $2, $3, $4, $5)`,
-      [id, userId, mimeType, buffer.length, buffer]
+    const chunkCount = Math.ceil(buffer.length / CHUNK_SIZE);
+
+    for (let i = 0; i < chunkCount; i++) {
+      const slice = buffer.subarray(i * CHUNK_SIZE, Math.min((i + 1) * CHUNK_SIZE, buffer.length));
+      await queryWithRetry(
+        `INSERT INTO media_chunks(media_id, chunk_index, data)
+         VALUES($1, $2, $3)
+         ON CONFLICT (media_id, chunk_index) DO UPDATE SET data = EXCLUDED.data`,
+        [id, i, slice],
+      );
+    }
+
+    await queryWithRetry(
+      `INSERT INTO media_files(id, owner_id, mime_type, size, chunk_size, chunk_count, data)
+       VALUES($1, $2, $3, $4, $5, $6, NULL)`,
+      [id, userId, mimeType, buffer.length, CHUNK_SIZE, chunkCount],
     );
 
     return json({

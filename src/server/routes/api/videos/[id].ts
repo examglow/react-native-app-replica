@@ -38,6 +38,7 @@ export default defineEventHandler(async (event) => {
     for (const url of [vid.video_url, vid.thumbnail_url]) {
       if (typeof url === "string" && url.startsWith("/api/media/")) {
         const mediaId = url.replace("/api/media/", "").split("?")[0];
+        await db.query(`DELETE FROM media_chunks WHERE media_id = $1`, [mediaId]);
         await db.query(`DELETE FROM media_files WHERE id = $1 AND owner_id = $2`, [mediaId, userId]);
       }
     }
