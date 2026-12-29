@@ -114,14 +114,14 @@ function VideoSlide({
       {isImage ? (
         <Image
           source={{ uri: item.video_url || item.thumbnail_url }}
-          style={styles.media}
-          resizeMode="contain"
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
         />
       ) : (
         <VideoView
           player={player}
-          style={styles.media}
-          contentFit="contain"
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
           nativeControls={false}
           allowsPictureInPicture={false}
         />
@@ -457,6 +457,8 @@ export default function HomeScreen() {
             snapToAlignment="start"
             decelerationRate="fast"
             showsVerticalScrollIndicator={false}
+            contentInsetAdjustmentBehavior="never"
+            automaticallyAdjustContentInsets={false}
             refreshing={refreshing}
             onRefresh={() => loadFeed(true)}
             onViewableItemsChanged={onViewableItemsChanged}

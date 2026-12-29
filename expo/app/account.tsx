@@ -274,139 +274,142 @@ export default function AccountScreen() {
 
       <TikoBottomNav />
 
-      {/* Edit Profile Modal (with Profile Photo + Banner changer!) */}
-      <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
-        <KeyboardAvoidingView
-          style={styles.modalBackdrop}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <Pressable style={{ flex: 1 }} onPress={() => setEditOpen(false)} />
-          <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 20) }]}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit profile</Text>
-              <Pressable onPress={() => setEditOpen(false)}>
-                <Ionicons name="close" size={24} color="#a1a1aa" />
+      {/* Single Modal switching between Edit Profile and Photos Picker (avoids iOS nested-modal freeze) */}
+      <Modal
+        visible={editOpen}
+        transparent={pickerTarget === null}
+        animationType="slide"
+        onRequestClose={() => {
+          if (pickerTarget !== null) setPickerTarget(null);
+          else setEditOpen(false);
+        }}
+      >
+        {pickerTarget !== null ? (
+          <View style={[styles.pickerContainer, { paddingTop: Math.max(insets.top, 8) }]}>
+            <View style={styles.pickerHeader}>
+              <Pressable onPress={() => setPickerTarget(null)} hitSlop={10}>
+                <Ionicons name="chevron-back" size={26} color="#ffffff" />
               </Pressable>
+              <Text style={styles.pickerTitle}>
+                {pickerTarget === "cover" ? "Choose banner" : "Choose profile photo"}
+              </Text>
+              <View style={{ width: 26 }} />
             </View>
 
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
-              {/* Editable Banner & Avatar */}
-              <View style={styles.editMediaBox}>
-                <Pressable
-                  style={styles.editBannerBtn}
-                  onPress={() => void openPhotoPicker("cover")}
-                  disabled={uploadingField !== null}
-                >
-                  {cover ? (
-                    <Image source={{ uri: cover }} style={styles.editBannerImg} resizeMode="cover" />
-                  ) : (
-                    <View style={styles.editBannerEmpty} />
-                  )}
-                  <View style={styles.editBannerOverlay}>
-                    {uploadingField === "cover" ? (
-                      <ActivityIndicator color="#ffffff" size="small" />
-                    ) : (
-                      <>
-                        <Ionicons name="camera-outline" size={16} color="#ffffff" />
-                        <Text style={styles.editMediaLabel}>Change banner</Text>
-                      </>
-                    )}
-                  </View>
-                </Pressable>
-
-                <Pressable
-                  style={styles.editAvatarBtn}
-                  onPress={() => void openPhotoPicker("avatar")}
-                  disabled={uploadingField !== null}
-                >
-                  {avatar ? (
-                    <Image source={{ uri: avatar }} style={styles.editAvatarImg} />
-                  ) : (
-                    <View style={[styles.editAvatarImg, styles.avatarFallback]}>
-                      <Text style={styles.editAvatarInitial}>
-                        {(user?.name || user?.handle || "U").slice(0, 1).toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                  <View style={styles.editAvatarBadge}>
-                    {uploadingField === "avatar" ? (
-                      <ActivityIndicator color="#ffffff" size="small" />
-                    ) : (
-                      <Ionicons name="camera" size={14} color="#ffffff" />
-                    )}
-                  </View>
+            {galleryLoading ? (
+              <View style={styles.pickerCenter}>
+                <ActivityIndicator color="#ffffff" size="large" />
+              </View>
+            ) : (
+              <FlatList
+                data={galleryPhotos}
+                keyExtractor={(item) => item.id}
+                numColumns={3}
+                columnWrapperStyle={{ gap: PICK_GAP }}
+                contentContainerStyle={{ gap: PICK_GAP, paddingBottom: Math.max(insets.bottom, 24) }}
+                renderItem={({ item }) => (
+                  <Pressable style={styles.pickCell} onPress={() => void pickPhoto(item)}>
+                    <ExpoImage source={{ uri: item.uri }} style={styles.pickImg} contentFit="cover" />
+                  </Pressable>
+                )}
+              />
+            )}
+          </View>
+        ) : (
+          <KeyboardAvoidingView
+            style={styles.modalBackdrop}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+          >
+            <Pressable style={{ flex: 1 }} onPress={() => setEditOpen(false)} />
+            <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Edit profile</Text>
+                <Pressable onPress={() => setEditOpen(false)}>
+                  <Ionicons name="close" size={24} color="#a1a1aa" />
                 </Pressable>
               </View>
 
-              <Text style={styles.fieldHint}>Tap banner or photo to change</Text>
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
+                {/* Editable Banner & Avatar */}
+                <View style={styles.editMediaBox}>
+                  <Pressable
+                    style={styles.editBannerBtn}
+                    onPress={() => void openPhotoPicker("cover")}
+                    disabled={uploadingField !== null}
+                  >
+                    {cover ? (
+                      <Image source={{ uri: cover }} style={styles.editBannerImg} resizeMode="cover" />
+                    ) : (
+                      <View style={styles.editBannerEmpty} />
+                    )}
+                    <View style={styles.editBannerOverlay}>
+                      {uploadingField === "cover" ? (
+                        <ActivityIndicator color="#ffffff" size="small" />
+                      ) : (
+                        <>
+                          <Ionicons name="camera-outline" size={16} color="#ffffff" />
+                          <Text style={styles.editMediaLabel}>Change banner</Text>
+                        </>
+                      )}
+                    </View>
+                  </Pressable>
 
-              <TextInput
-                style={styles.input}
-                placeholder="Display name"
-                placeholderTextColor="#71717a"
-                value={name}
-                onChangeText={setName}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="Username"
-                placeholderTextColor="#71717a"
-                autoCapitalize="none"
-                value={handle}
-                onChangeText={setHandle}
-              />
-              <TextInput
-                style={[styles.input, { height: 84, textAlignVertical: "top", paddingTop: 12 }]}
-                placeholder="Bio"
-                placeholderTextColor="#71717a"
-                multiline
-                value={bio}
-                onChangeText={setBio}
-              />
-              <Pressable style={styles.saveBtn} onPress={() => void saveEdit()} disabled={saving}>
-                <Text style={styles.saveBtnText}>{saving ? "Saving..." : "Save changes"}</Text>
-              </Pressable>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+                  <Pressable
+                    style={styles.editAvatarBtn}
+                    onPress={() => void openPhotoPicker("avatar")}
+                    disabled={uploadingField !== null}
+                  >
+                    {avatar ? (
+                      <Image source={{ uri: avatar }} style={styles.editAvatarImg} />
+                    ) : (
+                      <View style={[styles.editAvatarImg, styles.avatarFallback]}>
+                        <Text style={styles.editAvatarInitial}>
+                          {(user?.name || user?.handle || "U").slice(0, 1).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
+                    <View style={styles.editAvatarBadge}>
+                      {uploadingField === "avatar" ? (
+                        <ActivityIndicator color="#ffffff" size="small" />
+                      ) : (
+                        <Ionicons name="camera" size={14} color="#ffffff" />
+                      )}
+                    </View>
+                  </Pressable>
+                </View>
 
-      {/* In-app Photos Picker Modal for Avatar / Banner */}
-      <Modal
-        visible={pickerTarget !== null}
-        animationType="slide"
-        onRequestClose={() => setPickerTarget(null)}
-      >
-        <View style={[styles.pickerContainer, { paddingTop: Math.max(insets.top, 8) }]}>
-          <View style={styles.pickerHeader}>
-            <Pressable onPress={() => setPickerTarget(null)} hitSlop={10}>
-              <Ionicons name="close" size={26} color="#ffffff" />
-            </Pressable>
-            <Text style={styles.pickerTitle}>
-              {pickerTarget === "cover" ? "Choose banner" : "Choose profile photo"}
-            </Text>
-            <View style={{ width: 26 }} />
-          </View>
+                <Text style={styles.fieldHint}>Tap banner or photo to change</Text>
 
-          {galleryLoading ? (
-            <View style={styles.pickerCenter}>
-              <ActivityIndicator color="#ffffff" size="large" />
-            </View>
-          ) : (
-            <FlatList
-              data={galleryPhotos}
-              keyExtractor={(item) => item.id}
-              numColumns={3}
-              columnWrapperStyle={{ gap: PICK_GAP }}
-              contentContainerStyle={{ gap: PICK_GAP, paddingBottom: 24 }}
-              renderItem={({ item }) => (
-                <Pressable style={styles.pickCell} onPress={() => void pickPhoto(item)}>
-                  <ExpoImage source={{ uri: item.uri }} style={styles.pickImg} contentFit="cover" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Display name"
+                  placeholderTextColor="#71717a"
+                  value={name}
+                  onChangeText={setName}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Username"
+                  placeholderTextColor="#71717a"
+                  autoCapitalize="none"
+                  value={handle}
+                  onChangeText={setHandle}
+                />
+                <TextInput
+                  style={[styles.input, { height: 84, textAlignVertical: "top", paddingTop: 12 }]}
+                  placeholder="Bio"
+                  placeholderTextColor="#71717a"
+                  multiline
+                  value={bio}
+                  onChangeText={setBio}
+                />
+                <Pressable style={styles.saveBtn} onPress={() => void saveEdit()} disabled={saving}>
+                  <Text style={styles.saveBtnText}>{saving ? "Saving..." : "Save changes"}</Text>
                 </Pressable>
-              )}
-            />
-          )}
-        </View>
+              </ScrollView>
+            </View>
+          </KeyboardAvoidingView>
+        )}
       </Modal>
     </View>
   );
