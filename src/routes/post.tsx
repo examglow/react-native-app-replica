@@ -1118,6 +1118,50 @@ function VideoForm({
   );
 }
 
+// ── Gallery thumbnail tile (falls back to live <video>/<img> on iOS Safari) ─
+function GalleryThumb({
+  item,
+  dimmed,
+}: {
+  item: GalleryItem;
+  dimmed: boolean;
+}) {
+  const [fallbackUrl, setFallbackUrl] = useState<string>("");
+
+  useEffect(() => {
+    if (item.thumbUrl) return;
+    const url = URL.createObjectURL(item.blob);
+    setFallbackUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [item.thumbUrl, item.blob]);
+
+  const cls = cn("size-full object-cover transition-opacity", dimmed && "opacity-75");
+
+  if (item.thumbUrl) {
+    return <img src={item.thumbUrl} alt={item.name} className={cls} />;
+  }
+  if (fallbackUrl) {
+    return item.mediaType === "video" ? (
+      <video
+        src={`${fallbackUrl}#t=0.1`}
+        muted
+        playsInline
+        preload="metadata"
+        className={cls}
+      />
+    ) : (
+      <img src={fallbackUrl} alt={item.name} className={cls} />
+    );
+  }
+  return (
+    <span className="flex size-full items-center justify-center bg-zinc-900 text-zinc-500">
+      {item.mediaType === "video" ? <Video className="size-6" /> : <ImageIcon className="size-6" />}
+    </span>
+  );
+}
+
 // ── Main PostPage (One-time Allow Access → Full In-App Gallery) ──────────────
 type Step = "permission" | "gallery" | "picture-form" | "video-form";
 type GalleryFilter = "all" | "videos" | "photos" | "drafts";
@@ -1617,24 +1661,7 @@ function PostPage() {
                       onClick={() => toggleSelectItem(item)}
                       className="block size-full"
                     >
-                      {item.thumbUrl ? (
-                        <img
-                          src={item.thumbUrl}
-                          alt={item.name}
-                          className={cn(
-                            "size-full object-cover transition-opacity",
-                            isSelected && "opacity-75",
-                          )}
-                        />
-                      ) : (
-                        <span className="flex size-full items-center justify-center bg-zinc-900 text-zinc-500">
-                          {item.mediaType === "video" ? (
-                            <Video className="size-6" />
-                          ) : (
-                            <ImageIcon className="size-6" />
-                          )}
-                        </span>
-                      )}
+                      <GalleryThumb item={item} dimmed={isSelected} />
 
                       {/* Top-right circular selection ring (TikTok style) */}
                       <span
