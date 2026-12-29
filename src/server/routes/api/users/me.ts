@@ -30,7 +30,12 @@ export default defineEventHandler(async (event) => {
   }
 
   const { rows } = await db.query(
-    `SELECT id, name, handle, email, avatar, cover, bio, preferences, onboarded, from_google, created_at FROM users WHERE id=$1`,
+    `SELECT u.id, u.name, u.handle, u.email, u.avatar, u.cover, u.bio, u.preferences, u.onboarded, u.from_google, u.created_at,
+       (SELECT COUNT(*) FROM follows WHERE following_id = u.id)::int AS followers_count,
+       (SELECT COUNT(*) FROM follows WHERE follower_id  = u.id)::int AS following_count,
+       (SELECT COUNT(*) FROM videos   WHERE creator_id  = u.id)::int AS videos_count,
+       (SELECT COALESCE(SUM(v.view_count),0) FROM videos v WHERE v.creator_id = u.id)::int AS total_views
+     FROM users u WHERE u.id=$1`,
     [userId]
   );
   return rows[0] ?? { error: "Not found" };

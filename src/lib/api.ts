@@ -60,4 +60,9 @@ export const api = {
 
   getNotifications: () =>
     fetch("/api/notifications", { headers: h() }).then(r => r.json()).catch(() => []),
+
+  createVideo: (data: { title: string; description: string; videoUrl: string; thumbnailUrl: string; category: string }) =>
+    fetch("/api/videos/create", {
+      method: "POST", headers: h(), body: JSON.stringify(data),
+    }).then(r => r.json()),
 };

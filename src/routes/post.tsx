@@ -21,6 +21,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/api";
 
 export const Route = createFileRoute("/post")({
   head: () => ({
@@ -410,11 +411,30 @@ function VideoForm({
   const [saveToDevice, setSaveToDevice] = useState(false);
   const [audienceControl, setAudienceControl] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast("Video posted!");
-    void navigate({ to: "/" });
+    if (!cover) { toast.error("No video selected"); return; }
+    setSubmitting(true);
+    try {
+      // cover is a blob URL — we can't upload a blob to DB directly.
+      // Store the blob URL as video_url for now; in production this would go to object storage.
+      const fullCaption = [caption, ...tags.map(t => `#${t}`)].filter(Boolean).join(" ");
+      await api.createVideo({
+        title: fullCaption || "Untitled Video",
+        description: fullCaption,
+        videoUrl: cover,
+        thumbnailUrl: cover,
+        category: "",
+      });
+      toast("Video posted!");
+      void navigate({ to: "/" });
+    } catch {
+      toast.error("Failed to post. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
