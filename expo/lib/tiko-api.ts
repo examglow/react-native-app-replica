@@ -127,9 +127,12 @@ export const tikoApi = {
       .catch(() => ({})),
 
   getComments: async (videoId: string): Promise<CommentItem[]> => {
-    const res = await fetch(`${API_BASE}/api/videos/${encodeURIComponent(videoId)}/comments`, {
-      headers: await headers(),
-    });
+    const res = await fetch(
+      `${API_BASE}/api/videos/${encodeURIComponent(videoId)}/comments?_t=${Date.now()}`,
+      {
+        headers: await headers({ "Cache-Control": "no-cache" }),
+      },
+    );
     const data = await res.json().catch(() => []);
     return Array.isArray(data) ? data : [];
   },
@@ -140,7 +143,11 @@ export const tikoApi = {
       headers: await headers(),
       body: JSON.stringify({ text, parentId: parentId || null }),
     });
-    return res.json().catch(() => ({ error: "Failed to post comment" }));
+    const data = await res.json().catch(() => ({ error: "Failed to post comment" }));
+    if (!res.ok && !data?.error) {
+      return { error: `Failed to post comment (${res.status})` };
+    }
+    return data;
   },
 
   toggleCommentLike: async (commentId: string) =>
@@ -244,7 +251,9 @@ export const tikoApi = {
   },
 
   getNotifications: async () => {
-    const res = await fetch(`${API_BASE}/api/notifications`, { headers: await headers() });
+    const res = await fetch(`${API_BASE}/api/notifications?_t=${Date.now()}`, {
+      headers: await headers({ "Cache-Control": "no-cache" }),
+    });
     const data = await res.json().catch(() => []);
     return Array.isArray(data) ? data : [];
   },

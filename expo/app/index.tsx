@@ -4,6 +4,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   AppState,
   Dimensions,
@@ -286,9 +287,15 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const [appActive, setAppActive] = useState(AppState.currentState === "active");
-  const { algo: algoParam } = useLocalSearchParams<{ algo?: string }>();
+  const {
+    algo: algoParam,
+    v: videoParam,
+    openComments: openCommentsParam,
+  } = useLocalSearchParams<{ algo?: string; v?: string; openComments?: string }>();
   const { user } = useTikoAuth();
   const { jobs, completedVersion, dismissJob } = useTikoUpload();
+  const listRef = useRef<FlatList<FeedVideo>>(null);
+  const handledDeepLinkRef = useRef<string>("");
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
@@ -348,6 +355,42 @@ export default function HomeScreen() {
       void openAlgorithm();
     }
   }, [algoParam, user?.userId]);
+
+  useEffect(() => {
+    if (!videoParam || videos.length === 0) return;
+    const key = `${videoParam}_${openCommentsParam || ""}`;
+    if (handledDeepLinkRef.current === key) return;
+    const idx = videos.findIndex((item) => item.id === videoParam);
+    if (idx === -1) return;
+    handledDeepLinkRef.current = key;
+    setActiveIndex(idx);
+    setTimeout(() => {
+      try {
+        listRef.current?.scrollToIndex({ index: idx, animated: false });
+      } catch {}
+    }, 60);
+    if (openCommentsParam === "1") {
+      const target = videos[idx];
+      if (target) void openComments(target);
+    }
+  }, [videoParam, openCommentsParam, videos]);
+
+  // Live-poll comments every 4s while the Comments modal is open so other devices appear in real time
+  useEffect(() => {
+    if (!commentVideo) return;
+    const videoId = commentVideo.id;
+    const timer = setInterval(() => {
+      void tikoApi.getComments(videoId).then((list) => {
+        setComments(list);
+        setVideos((prev) =>
+          prev.map((item) =>
+            item.id === videoId ? { ...item, comment_count: list.length } : item,
+          ),
+        );
+      });
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [commentVideo?.id]);
 
   // Track views & watch time when active video changes
   useEffect(() => {
@@ -457,6 +500,14 @@ export default function HomeScreen() {
     try {
       const list = await tikoApi.getComments(v.id);
       setComments(list);
+      setCommentVideo((prev) =>
+        prev && prev.id === v.id ? { ...prev, comment_count: list.length } : prev,
+      );
+      setVideos((prev) =>
+        prev.map((item) =>
+          item.id === v.id ? { ...item, comment_count: list.length } : item,
+        ),
+      );
     } finally {
       setCommentsLoading(false);
     }
@@ -466,16 +517,23 @@ export default function HomeScreen() {
     if (!commentVideo || !commentText.trim()) return;
     const text = commentText.trim();
     const parentId = replyTo?.id || null;
+    const videoId = commentVideo.id;
     setCommentText("");
     setReplyTo(null);
-    await tikoApi.postComment(commentVideo.id, text, parentId);
-    const list = await tikoApi.getComments(commentVideo.id);
+    const res = (await tikoApi.postComment(videoId, text, parentId)) as { error?: string };
+    if (res?.error) {
+      setCommentText(text);
+      Alert.alert("Could not post comment", res.error);
+      return;
+    }
+    const list = await tikoApi.getComments(videoId);
     setComments(list);
+    setCommentVideo((prev) =>
+      prev && prev.id === videoId ? { ...prev, comment_count: list.length } : prev,
+    );
     setVideos((prev) =>
       prev.map((item) =>
-        item.id === commentVideo.id
-          ? { ...item, comment_count: (item.comment_count || 0) + 1 }
-          : item,
+        item.id === videoId ? { ...item, comment_count: list.length } : item,
       ),
     );
   }
@@ -534,6 +592,7 @@ export default function HomeScreen() {
           </View>
         ) : (
           <FlatList
+            ref={listRef}
             data={videos}
             keyExtractor={(item) => item.id}
             pagingEnabled
@@ -744,7 +803,7 @@ export default function HomeScreen() {
             <View style={styles.commentsHandle} />
             <View style={styles.commentsHeader}>
               <Text style={styles.commentsTitle}>
-                {commentVideo?.comment_count || 0} Comments
+                {commentsLoading ? commentVideo?.comment_count || 0 : comments.length} Comments
               </Text>
               <Pressable onPress={() => setCommentVideo(null)} hitSlop={10}>
                 <Ionicons name="close" size={22} color="#a1a1aa" />
